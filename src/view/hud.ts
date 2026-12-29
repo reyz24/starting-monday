@@ -75,7 +75,7 @@ export class Hud {
       s.position.set(p.x, p.y);
       this.slots.addChild(s);
     }
-    dim.addChild(this.week, this.slots);
+    dim.addChild(this.slots);
     [[-7, 4, -0.2], [-3, 2, -0.05], [0, 0, 0.1]].forEach(([dx, dy, r]) => {
       const c = ui('coupon'); c.position.set(COUPON.x + dx!, COUPON.y + dy!); c.rotation = r!; c.scale.set(c.scale.x * 0.86); dim.addChild(c);
     });
@@ -93,7 +93,7 @@ export class Hud {
     this.noteRoot.position.set(NOTE.x, NOTE.y); this.noteRoot.rotation = -0.05;
     this.noteText.position.set(0, -4);
     this.noteRoot.addChild(this.notePaper, this.notePaperNight, this.noteText);
-    this.bright.addChild(this.title, this.goodsLayer, this.noteRoot);
+    this.bright.addChild(this.title, this.week, this.goodsLayer, this.noteRoot);
     this.notePaperNight.visible = false;
     this.night(false);
   }
@@ -108,7 +108,8 @@ export class Hud {
   /** Приводит все к состоянию. На воскресенье считаются все удары, в будни только ложки. */
   set(s: State): void {
     const sunday = s.phase === 'boss';
-    setLabel(this.week, textTexture(T.week(T.months[monthOf(s.week)]!, s.week), { size: 20, color: '#0d4a43', weight: 800, align: 'left' }));
+    this.weekString = T.week(T.months[monthOf(s.week)]!, s.week);
+    this.setWeek();
     setLabel(this.cardText, textTexture(T.vacation(WEEKS - s.week), { size: 13.2, color: '#1E1B2E', weight: 800, wrap: 150, fit: 18 }));
     this.setTitle(s.day);
     this.setCoupons(s.coupons);
@@ -118,6 +119,8 @@ export class Hud {
     setLabel(this.switchText, textTexture(T.sleep, { size: 19, color: '#51677a' }));
   }
 
+  private weekString = '';
+  private setWeek(): void { setLabel(this.week, textTexture(this.weekString, { size: 20, color: this.isNight ? '#8f9be0' : '#0d4a43', weight: 800, align: 'left' })); }
   private setTitle(day: number): void {
     setLabel(this.title, chromeText(T.days[day]!, 62, this.isNight));
     this.title.scale.set(Math.min(1, 362 / this.title.texture.width));
@@ -128,6 +131,10 @@ export class Hud {
     this.shownCoupons = n;
     setLabel(this.couponNumber, magnetText(String(n), n > 99 ? 42 : 54, '#FF6FB1', false));
   }
+
+  addCoupon(n: number): void { this.setCoupons(this.shownCoupons + n); }
+  /** Бабушкин холодильник вернул ложку. */
+  addSpoon(): void { this.spoonPop.x = 1.5; }
 
   private setSpoons(s: State, sunday: boolean): void {
     const forks = s.forks + s.extraHits;
@@ -201,6 +208,8 @@ export class Hud {
   note(text: string): void {
     if (text === this.noteString) return;
     this.noteString = text;
+    // Каждая фраза холодильника – с новой строки.
+    text = text.replace(/([.!?]) /g, '$1\n');
     const draw = (): void => setLabel(this.noteText, textTexture(text, { size: 36, color: this.isNight ? '#cfd8ff' : '#3a2b52', font: 'Caveat', wrap: 200, fit: 116, line: 0.96 }));
     void tween(110, (k) => { this.noteRoot.scale.x = 1 - k; }).then(() => { draw(); return tween(220, (k) => { this.noteRoot.scale.x = k; }, clock.still ? undefined : (k) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2); });
   }
@@ -212,7 +221,9 @@ export class Hud {
     this.dim.filters = on ? [nightFilter()] : [];
     this.goodsLayer.filters = on ? [nightFilter()] : [];
     this.notePaper.visible = !on; this.notePaperNight.visible = on;
-    if (this.noteString) setLabel(this.noteText, textTexture(this.noteString, { size: 36, color: on ? '#cfd8ff' : '#3a2b52', font: 'Caveat', wrap: 200, fit: 116, line: 0.96 }));
+    if (this.noteString) setLabel(this.noteText, textTexture(this.noteString.replace(/([.!?]) /g, '$1\n'), { size: 36, color: on ? '#cfd8ff' : '#3a2b52', font: 'Caveat', wrap: 200, fit: 116, line: 0.96 }));
+    this.setWeek();
+    if (on) this.canSleep = false;
     this.faces(on ? 'eggSleep' : 'egg');
     this.switchOn.visible = !on; this.switchOff.visible = on;
   }

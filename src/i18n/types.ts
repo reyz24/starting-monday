@@ -21,6 +21,7 @@ export interface Texts {
   ding: string;
   sleep: string;
   toShop: string;
+  dayOff: string;
   shop: Record<'habits' | 'foods' | 'reroll' | 'leave' | 'sold' | 'note' | 'replaceHabit' | 'replaceFood' | 'poor' | 'cancel', string>;
   menu: Record<'start' | 'resume' | 'fridges' | 'journal' | 'gallery' | 'settings' | 'broken' | 'close' | 'restartAsk' | 'yes' | 'no' | 'quit' | 'soundOff' | 'soundOn', string> & { runs: Num };
   fridges: Record<FridgeCode, { name: string; text: string; lock: string }>;

@@ -1,0 +1,61 @@
+import type { Page } from '@playwright/test';
+import type { KindCode, State } from '../../src/core/types.ts';
+import { KINDS } from '../../src/core/content.ts';
+import { clickAt, drag, hit, state } from './helpers.ts';
+
+export type Where = 'title' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end';
+/** Ждет, пока экран снова слушает игрока. */
+export async function where(page: Page): Promise<Where> {
+  await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 });
+  return page.evaluate(() => window.__sm.scene as Where);
+}
+const settle = (page: Page): Promise<unknown> => page.waitForFunction(() => window.__sm.idle, null, { timeout: 30_000 });
+
+/** Один ход простого игрока: растущее бьет, остальное откладывает. Все нажатия настоящие. */
+export async function dayMove(page: Page, s: State): Promise<void> {
+  const cell = s.cells[s.day]!;
+  if (!cell.length) { await settle(page); await clickAt(page, 1516, 800); return; }
+  const p = cell[0]!;
+  const nature = KINDS[p.code].nature;
+  const grows = ['double', 'plus1', 'plus2', 'bomb3'].includes(nature);
+  const boss = s.cells[6]!.reduce((n, x) => n + x.power, 0);
+  if (s.spoons > 0 && (grows || boss + p.power > s.spoons)) { await hit(page, p.code); await page.waitForTimeout(20); return; }
+  const free = p.sticker === 'urgent' ? s.day + 1 : 6;
+  await settle(page);
+  await drag(page, p.code, free);
+}
+
+/** Играет, пока не наступит нужное; возвращает последнее состояние. */
+export async function playUntil(page: Page, stop: (s: State, w: Where) => boolean, limit = 4000): Promise<State> {
+  for (let i = 0; i < limit; i++) {
+    const w = await where(page), s = await state(page);
+    if (stop(s, w)) return s;
+    if (w === 'day') { if (s.phase === 'day') await dayMove(page, s); }
+    else if (w === 'boss') { await clickAt(page, 836, 470); }
+    else if (w === 'giveup') await clickAt(page, 1350, 660);
+    else if (w === 'photo') { await settle(page); await clickAt(page, 1290, 510); }
+    else if (w === 'rest') { await settle(page); await clickAt(page, 1400, 650); }
+    else if (w === 'shop') { await settle(page); if (!s.habits.length || s.coupons > 9) await clickAt(page, 520, 250); await settle(page); await clickAt(page, 1455, 679); }
+    else return s;
+    await page.waitForTimeout(15);
+  }
+  throw new Error('игра не дошла до конца');
+}
+
+/** Лучшее решение первой недели мышью. */
+export async function firstWeek(page: Page): Promise<void> {
+  const day = async (moves: () => Promise<void>): Promise<void> => {
+    await where(page); await settle(page);
+    await moves();
+    await settle(page);
+    await clickAt(page, 1516, 800);
+    await page.waitForTimeout(30);
+  };
+  const put = async (code: KindCode, d: number): Promise<void> => { await settle(page); await drag(page, code, d); };
+  await day(async () => { await hit(page, 'dishes'); await page.waitForFunction(() => window.__sm.state.cells[0]!.some((p) => p.code === 'dentist') && window.__sm.idle); await put('dentist', 1); });
+  await day(async () => { await put('mom', 2); await put('dentist', 2); });
+  await day(async () => { await put('urgent', 4); await put('gym', 6); });
+  await day(async () => { await hit(page, 'rent'); await hit(page, 'rent'); });
+  await day(async () => { await put('router', 6); });
+  await day(async () => { await put('guests', 6); });
+}

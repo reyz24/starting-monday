@@ -10,7 +10,7 @@ export interface Stage {
   root: Container;
   /** Видимая область в координатах поля: шире поля, если окно шире. */
   view: { x: number; y: number; w: number; h: number; scale: number };
-  onResize(f: () => void): void;
+  onResize(f: () => void): () => void;
 }
 
 export async function createStage(): Promise<Stage> {
@@ -22,8 +22,8 @@ export async function createStage(): Promise<Stage> {
   document.body.appendChild(app.canvas);
   const root = new Container();
   app.stage.addChild(root);
-  const listeners: (() => void)[] = [];
-  const stage: Stage = { app, root, view: { x: 0, y: 0, w: W, h: H, scale: 1 }, onResize: (f) => { listeners.push(f); } };
+  const listeners = new Set<() => void>();
+  const stage: Stage = { app, root, view: { x: 0, y: 0, w: W, h: H, scale: 1 }, onResize: (f) => { listeners.add(f); return () => { listeners.delete(f); }; } };
   const layout = (): void => {
     const { width, height } = app.screen;
     const scale = Math.min(width / W, height / H);

@@ -65,11 +65,16 @@ export class Card {
   readonly y = new Spring(0, 3.2, 0.62);
   readonly k = new Spring(1, 3.6, 0.62);
   readonly lift = new Spring(0, 5, 0.8);
-  slot: Slot = { x: 0, feet: 0, k: 1 };
+  /** Куда падает тень: от света. */
+  fall: [number, number] = [5, 12];
+  slot: Slot = { x: 0, feet: 0, k: 1, room: 200 };
   held = false;
   night = false;
   gone = false;
   form: number;
+  /** Пластик нужен крупным делам: сегодняшним, в руке, в сцене. */
+  vinyl = false;
+  private lastV = 0;
   private envelope: Sprite | null = null;
   private ice: Sprite | null = null;
   private stampSprite: Sprite | null = null;
@@ -81,6 +86,7 @@ export class Card {
   private morphing = 0;
   private readonly shadows: Container;
   private big = false;
+  private numberX = 0;
 
   constructor(p: Problem, s: Pick<State, 'habits'>, layer: Container, tops: Container, shadows: Container) {
     this.id = p.id;
@@ -126,6 +132,7 @@ export class Card {
       this.actor = new Actor(this.p.code, this.form, this.id);
       if (this.shown >= 16) this.actor.tremble = 1.6;
       this.actor.setNight(this.night);
+      this.actor.setVinyl(this.vinyl);
       this.bodyLayer.addChild(this.actor);
       this.shadow = shadowOf(this.actor.key);
       if (this.p.parts.length > 1) {
@@ -159,6 +166,7 @@ export class Card {
     setLabel(this.name, textTexture(this.hidden ? T.envelope : problemName(this.p, lang), { size: 27, color: '#1E1B2E' }));
     const b = this.box;
     const right = clamp((b[0] + b[2]) * 0.8, 58, 128), left = clamp(b[0] * 0.72, -112, -50);
+    this.numberX = right;
     this.number.position.set(right, this.feet - 25 + (n.length > 2 ? 6 : 0));
     this.tag.position.set(left + (this.tag.width - 60) * 0.2, this.feet - 14);
     this.name.position.y = this.feet + 28;
@@ -222,6 +230,14 @@ export class Card {
     const x = this.x.step(dt), y = this.y.step(dt), k = this.k.step(dt), lift = this.lift.step(dt);
     this.root.position.set(x, y);
     this.root.scale.set(k);
+    const a = this.actor;
+    if (a) {
+      // Мелкие дела остаются спрайтами: пластик снимаем, когда дело доехало до своей клетки.
+      if (this.vinyl !== a.vinyl && (this.vinyl || Math.abs(this.x.to - x) + Math.abs(this.k.to - k) * 100 < 4)) a.setVinyl(this.vinyl);
+      // Голова отстает: изгиб толкает ускорение.
+      a.bend.v -= clamp((this.x.v - this.lastV) * 0.0027, -5, 5) * (clock.still ? 0.5 : 1);
+      this.lastV = this.x.v;
+    }
     this.top.position.set(x, y);
     this.top.scale.set(k);
     this.top.visible = this.root.visible;
@@ -229,7 +245,10 @@ export class Card {
     if (this.glue && this.actor) { this.glue.scale.y = this.actor.rig.scale.y; this.glue.y = this.feet - this.box[3] * 0.2 * this.actor.rig.scale.y; }
     // Цифра и бирка крупнее, чем требует масштаб: в маленькой клетке они должны читаться.
     const read = clamp(0.8 + (k - 0.58), 0.62, 1.1) / k;
-    this.number.scale.set(read * this.pop.step(dt));
+    // В тесном воскресенье трехзначные цифры не должны слипаться: ужимаем до ширины места.
+    const wide = this.number.texture.width * 0.86, fit = Math.min(read, this.slot.room / (wide * k));
+    this.number.scale.set(fit * this.pop.step(dt));
+    if (!this.held) this.number.x = Math.min(this.numberX, Math.max(0, (this.slot.room / k - wide * fit) / 2 + 6 / k));
     this.tag.scale.set(clamp(1 / k, 0.7, 1.5));
     this.name.scale.set(clamp((27 * k) / 1.28, 17, 27) / (27 * k));
     if (!this.night) this.tag.visible = k > 0.36 || this.big;
@@ -239,8 +258,11 @@ export class Card {
     const rig = this.actor!.rig.scale;
     const base = 1 / 0.4;
     s.scale.set(base * k * spread * rig.x, base * k * spread * rig.y);
+    const bend = this.actor!.vinyl ? this.actor!.bend.x * 0.5 : 0;
     s.rotation = this.actor!.rig.rotation;
-    s.position.set(x + (5 + lift * 12) * k, y + (12 + lift * 26) * k + this.feet * (1 - rig.y) * k);
+    s.skew.x = -bend;
+    const [lx, ly] = this.fall;
+    s.position.set(x + (lx + lift * 12) * k + Math.sin(bend) * this.feet * k, y + (ly + lift * 26) * k + this.feet * (1 - rig.y) * k);
     s.alpha = this.night ? 0.5 : 0.34 - lift * 0.06;
   }
 

@@ -1,15 +1,20 @@
 // Живой персонаж: слои из атласа дышат, качаются, смотрят и моргают.
-import { Container, Graphics, type Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, Matrix, type Sprite, type Texture } from 'pixi.js';
 import type { KindCode } from '../core/types.ts';
 import { atlasOf, castInfo, hasPiece, nightTexture, put, type EyeInfo, type LayerInfo } from './assets.ts';
 import { Spring, clock, rand } from './juice.ts';
+import { bendPoint } from './bend.ts';
 import type { Point } from './input.ts';
+import { VinylLayer, reliefReady, type Kind } from './vinyl.ts';
 
 const TAU = Math.PI * 2;
 const PERIOD = 2.5;
 
 interface Eye { info: EyeInfo; pupil: Sprite | null; lid: Graphics }
-interface Node { info: LayerInfo; node: Container; eyes: Eye[]; index: number; dark: { s: Sprite; day: Texture; key: string }[] }
+interface Part { s: Sprite; key: string; kind: Kind; pupil: boolean }
+interface Node { info: LayerInfo; node: Container; eyes: Eye[]; index: number; dark: { s: Sprite; day: Texture; key: string }[]; parts: Part[] }
+/** Свет в координатах персонажа; lamp – сила ночной лампы. */
+export interface Light { x: number; y: number; z: number; night: number; lamp: number }
 
 export class Actor extends Container {
   readonly key: string;
@@ -39,6 +44,12 @@ export class Actor extends Container {
   private blinkEnd = 0;
   private night = false;
   private readonly eyeCenter: Point = { x: 0, y: 0 };
+  /** Изгиб дугой от ног, радианы у макушки: работает только с пластиком. */
+  readonly bend = new Spring(0, 2.5, 0.17);
+  /** Дрожь после шлепка: волна по телу, единицы рисунка. */
+  readonly wave = new Spring(0, 6.5, 0.1);
+  light: Light | null = null;
+  private skin: { root: Container; layers: { mesh: VinylLayer; n: Node; part: Part }[]; lids: { g: Graphics; n: Node; e: Eye }[] } | null = null;
 
   constructor(code: KindCode, form: number | 'tea', seed = Math.random() * 1000, skip: (id: string) => boolean = () => false) {
     super();
@@ -59,13 +70,14 @@ export class Actor extends Container {
       if (skip(l.id)) return;
       const node = new Container();
       node.label = l.id;
-      const n: Node = { info: l, node, eyes: [], index, dark: [] };
+      const n: Node = { info: l, node, eyes: [], index, dark: [], parts: [] };
       const add = (part: string, darkens: boolean): Sprite | null => {
         const key = `${this.key}/${l.id}${part}`;
         if (!hasPiece(this.atlas, key)) return null;
         const s = put(this.atlas, key);
         if (darkens) n.dark.push({ s, day: s.texture, key });
         node.addChild(s);
+        n.parts.push({ s, key, kind: part === '/w' ? 1 : darkens ? 0 : 2, pupil: part.startsWith('/p') });
         return s;
       };
       if (l.eyes) {
@@ -96,8 +108,64 @@ export class Actor extends Container {
     for (const n of this.nodes) for (const d of n.dark) d.s.texture = on ? nightTexture(this.atlas, d.key) : d.day;
   }
 
+  get vinyl(): boolean { return !!this.skin; }
+  /** Включает пластик, если рельеф темы уже загружен. Иначе остаются спрайты и наклон. */
+  setVinyl(on: boolean): void {
+    if (on && !this.skin && reliefReady(this.atlas)) {
+      const root = new Container();
+      const layers: { mesh: VinylLayer; n: Node; part: Part }[] = [], lids: { g: Graphics; n: Node; e: Eye }[] = [];
+      for (const n of this.nodes) {
+        const after = (): void => { for (const e of n.eyes) { const g = e.lid.clone(); g.visible = false; root.addChild(g); lids.push({ g, n, e }); } };
+        let shut = n.eyes.length === 0;
+        for (const part of n.parts) {
+          // Веки моргания лежат между зрачками и бровями.
+          if (!shut && part.key.endsWith('/t')) { after(); shut = true; }
+          const mesh = new VinylLayer(this.atlas, part.key, part.kind);
+          root.addChild(mesh);
+          layers.push({ mesh, n, part });
+        }
+        if (!shut) after();
+        n.node.renderable = false;
+      }
+      this.rig.addChild(root);
+      this.skin = { root, layers, lids };
+      this.lean.set(0);
+    } else if (!on && this.skin) {
+      this.skin.root.destroy({ children: true });
+      this.skin = null;
+      for (const n of this.nodes) n.node.renderable = true;
+      this.bend.set(0); this.wave.set(0);
+    }
+  }
+
+  private readonly m = new Matrix();
+  private drawSkin(shut: boolean): void {
+    const { skin, box, feet } = this;
+    if (!skin) return;
+    const l = this.light ?? { x: box[0] + box[2] * 0.2, y: box[1] + box[3] * 0.05, z: box[3] * 0.65, night: this.night ? 1 : 0, lamp: 0 };
+    const body = [feet, box[3], this.bend.x, this.wave.x] as const;
+    const light = [l.x, l.y, l.z] as const;
+    for (const { mesh, n, part } of skin.layers) {
+      n.node.updateLocalTransform();
+      this.m.copyFrom(n.node.localTransform);
+      if (part.pupil) { const p = part.s.position; this.m.tx += this.m.a * p.x + this.m.c * p.y; this.m.ty += this.m.b * p.x + this.m.d * p.y; }
+      mesh.pose(this.m, body, light, l.night, l.lamp, this.alpha);
+    }
+    for (const { g, n, e } of skin.lids) {
+      g.visible = shut;
+      if (!shut) continue;
+      const c = n.node.localTransform.apply({ x: e.info.x, y: e.info.y });
+      const b = bendPoint(c.x + this.wave.x * Math.sin(((feet - c.y) / box[3]) * Math.PI), c.y, feet, box[3], this.bend.x);
+      g.pivot.set(e.info.x, e.info.y); g.position.set(b.x, b.y); g.rotation = n.node.rotation + b.angle;
+      g.tint = this.night && l.lamp < 0.5 ? 0x6068a8 : 0xffffff;
+    }
+  }
+
   /** Толчок сжатия: 0,85 – прилипло, 0,7 – удар. */
-  squish(to: number, back = 1): void { this.squash.x = to; this.squash.v = 0; this.squash.to = back; }
+  squish(to: number, back = 1): void {
+    this.squash.x = to; this.squash.v = 0; this.squash.to = back;
+    if (this.skin) this.wave.v += (1 - to) * 420 * (Math.random() < 0.5 ? -1 : 1);
+  }
 
   blink(): void { this.blinkEnd = clock.now + 0.12; this.blinkAt = clock.now + rand(2, 6); }
 
@@ -160,6 +228,12 @@ export class Actor extends Container {
     for (const n of this.nodes) for (const e of n.eyes) {
       e.lid.visible = shut;
       if (e.pupil) e.pupil.position.set((gx - e.info.look[0]) * e.info.reach, (gy - e.info.look[1]) * e.info.reach);
+    }
+    if (this.skin) {
+      const limit = clock.still ? 0.22 : 0.46;
+      this.bend.x = Math.max(-limit, Math.min(limit, this.bend.step(dt)));
+      this.wave.step(dt);
+      this.drawSkin(shut);
     }
   }
 }

@@ -4,6 +4,8 @@ import type { Container } from 'pixi.js';
 export const clock = {
   /** Скорость времени: ее меняют тесты и ускорение ночи. */
   speed: 1,
+  /** Во сколько раз игрок ускорил сцену. */
+  boost: 1,
   /** Секунды игрового времени. */
   now: 0,
   /** Шаг кадра в секундах, уже со скоростью и замедлением. */
@@ -17,6 +19,7 @@ export const clock = {
 let freezeLeft = 0;
 let slowLeft = 0;
 let slowRate = 1;
+let shakeAmp = 0;
 
 interface Tween { left: number; ms: number; step(k: number): void; done(): void; group: object | null }
 const tweens = new Set<Tween>();
@@ -48,9 +51,10 @@ export const onFrame = (f: (dt: number) => void): (() => void) => { updates.add(
 
 /** Один кадр; ms – сколько прошло на самом деле. */
 export function tick(ms: number): void {
-  let g = Math.min(ms, 100) * clock.speed;
-  if (freezeLeft > 0) { freezeLeft -= ms * clock.speed; g *= 0.02; }
-  if (slowLeft > 0) { slowLeft -= ms * clock.speed; g *= slowRate; }
+  const speed = clock.speed * clock.boost;
+  let g = Math.min(ms, 100) * speed;
+  if (freezeLeft > 0) { freezeLeft -= ms * speed; g *= 0.02; }
+  if (slowLeft > 0) { slowLeft -= ms * speed; g *= slowRate; }
   clock.dt = g / 1000;
   clock.now += clock.dt;
   for (const t of tweens) {
@@ -62,7 +66,11 @@ export function tick(ms: number): void {
   // Пружины считаем мелкими шагами, чтобы не разлетались на редких кадрах.
   for (const f of updates) f(clock.dt);
 }
-export const busy = (): number => tweens.size;
+/** Сцену бросили: переходы забываем, продолжения не выполняются. */
+export function forget(): void { tweens.clear(); freezeLeft = slowLeft = shakeAmp = 0; clock.boost = 1; }
+/** Фоновое движение: пар, облака. Его не ждут. */
+export const AMBIENT = {};
+export const busy = (): number => { let n = 0; for (const t of tweens) if (t.group !== AMBIENT) n++; return n; };
 
 /** Пружина: частота в герцах и доля затухания, 1 – без колебаний. */
 export class Spring {
@@ -85,7 +93,6 @@ export class Spring {
   set(x: number): void { this.x = x; this.to = x; this.v = 0; }
 }
 
-let shakeAmp = 0;
 export function shake(amp: number): void { if (!clock.still) shakeAmp = Math.max(shakeAmp, amp); }
 /** Применяет тряску к полю; зовется каждый кадр. */
 export function applyShake(c: Container, x: number, y: number): void {

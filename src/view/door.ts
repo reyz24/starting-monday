@@ -38,6 +38,9 @@ export class Door {
   readonly over = new Container();
   /** Слой сцен ночи и босса. */
   readonly scene = new Container();
+  /** Крупные персонажи сцены: выше света лампы. */
+  readonly front = new Container();
+  private readonly vignette = ui('vign');
   readonly game: Game;
   readonly input: Input;
   readonly stage: Stage;
@@ -54,6 +57,8 @@ export class Door {
   private readonly offs: (() => void)[] = [];
   /** Идет ночь, утро или сцена: щелчки ее ускоряют. */
   playing = false;
+  /** Какой экран ждет игрока: для тестов и отладки. */
+  mark: 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end' = 'day';
   isNight = false;
   held: Card | null = null;
   private hot = -1;
@@ -71,11 +76,12 @@ export class Door {
     this.stage = stage;
     this.game = game;
     this.input = input;
-    this.root.addChild(this.bgDay, this.bgNight, this.seam, this.cal, this.tomorrow, this.shadows, this.cardLayer, this.topLayer, this.hints, this.scene, this.hud.root, this.bubble, this.over, this.fx);
-    this.bgNight.visible = false;
+    this.root.addChild(this.bgDay, this.bgNight, this.seam, this.cal, this.tomorrow, this.shadows, this.cardLayer, this.topLayer, this.hints, this.hud.root, this.vignette, this.scene, this.front, this.bubble, this.over, this.fx);
+    this.bgNight.visible = this.vignette.visible = false;
+    this.vignette.anchor.set(0);
     this.menuButton();
     this.offs.push(onFrame((dt) => this.update(dt)));
-    stage.onResize(() => this.cover());
+    this.offs.push(stage.onResize(() => this.cover()));
     this.cover();
     this.zone({ z: 5, hit: inRect(1462, 730, 108, 142), cursor: 'pointer', tap: () => this.sleep() });
     this.root.addChild(this.tip);
@@ -89,7 +95,7 @@ export class Door {
   /** Эмаль и шов продолжаются за краями поля. */
   private cover(): void {
     const v = this.stage.view;
-    for (const b of [this.bgDay, this.bgNight]) { b.position.set(v.x, v.y); b.setSize(v.w, v.h); }
+    for (const b of [this.bgDay, this.bgNight, this.vignette]) { b.position.set(v.x, v.y); b.setSize(v.w, v.h); }
     this.drawSeam();
   }
   private drawSeam(): void {
@@ -98,8 +104,9 @@ export class Door {
       .rect(v.x, 162, v.w, 11).fill(n ? 0x070a24 : 0x2f8377).rect(v.x, 173, v.w, 3).fill({ color: n ? 0x3a4699 : 0xd8fff6, alpha: 0.9 });
   }
 
+  private readonly menu = new Container();
   private menuButton(): void {
-    const c = new Container();
+    const c = this.menu;
     c.addChild(sprite(cached('menu', () => paint(100, 100, 50, 46, (g) => {
       g.shadowColor = 'rgba(18,35,63,.34)'; g.shadowBlur = 16; g.shadowOffsetX = 6; g.shadowOffsetY = 14;
       g.fillStyle = '#a6324b'; g.beginPath(); g.arc(0, 5, 32, 0, 7); g.fill(); g.shadowColor = 'transparent';
@@ -238,6 +245,7 @@ export class Door {
     const slots = day === s.day ? todaySlots(col, bodies) : futureSlots(col, bodies, day === SUNDAY, day === SUNDAY && s.phase === 'day', day === s.day + 1 && s.habits.includes('list'));
     cards.forEach((c, i) => {
       c.place(slots[i]!, instant);
+      c.vinyl = day === s.day || c.held;
       if (!c.held) { this.cardLayer.addChild(c.root); this.topLayer.addChild(c.top); }
     });
     if (this.held) this.raise(this.held);
@@ -415,6 +423,7 @@ export class Door {
     if (this.armed >= 0) this.disarm();
     this.held = c;
     c.held = true;
+    c.vinyl = true;
     this.offset = { x: c.x.x - at.x, y: c.y.x - at.y };
     c.x.hz = c.y.hz = 9; c.x.damp = c.y.damp = 0.8;
     c.lift.to = 1;
@@ -515,7 +524,7 @@ export class Door {
     this.hot = day;
     const target = this.chips.find((x) => x.day === day && x.allowed);
     for (const c of this.chips) { c.hot.visible = c === target; c.cold.visible = c !== target; c.n.tint = c === target ? 0xffffff : 0x9b5cf6; }
-    this.highlight(target || day === this.state.day ? day : -1);
+    this.highlight(target ? day : -1);
   }
   private highlight(day: number): void {
     const g = this.cal.glow;
@@ -643,6 +652,15 @@ export class Door {
     this.hud.note(list[Math.floor(Math.random() * list.length)]!);
   }
 
+  /** Сменился язык: все надписи заново. */
+  relabel(): void {
+    this.hud.set(this.state);
+    this.cal.redraw();
+    this.tomorrowKey = '';
+    if (this.state.phase === 'day') { this.sync(); this.say('morning', true); }
+    this.hideBubble();
+  }
+
   // ---------- сон ----------
 
   sleep(): void {
@@ -655,10 +673,11 @@ export class Door {
   setNight(on: boolean): void {
     if (on === this.isNight) return;
     this.isNight = on;
-    this.bgNight.visible = on; this.bgDay.visible = !on;
+    this.bgNight.visible = this.vignette.visible = on; this.bgDay.visible = !on;
+    this.menu.tint = on ? 0x4a4f9a : 0xffffff;
     this.cal.setNight(on);
     this.hud.night(on);
-    this.hud.retitle(this.state.day);
+    this.hud.retitle(this.cal.today);
     this.drawSeam();
     this.drawBossTape();
     this.drawTomorrow();
@@ -691,7 +710,8 @@ export class Door {
           }
         }
         a.gaze = look ? { x: (look.x - c.x.x) / c.k.x, y: (look.y - c.y.x) / c.k.x } : null;
-        a.lean.to = c.held ? clamp(-c.x.v * 0.00042, -0.21, 0.21) : 0;
+        a.lean.to = c.held && !a.vinyl ? clamp(-c.x.v * 0.00042, -0.21, 0.21) : 0;
+        if (a.vinyl) this.shine(c);
       }
       c.update(dt);
       const hint = c === this.hintCard && !this.held;
@@ -701,6 +721,27 @@ export class Door {
     if (this.bubble.visible && clock.now > this.bubbleUntil) this.bubble.visible = false;
     this.hud.update(dt);
     this.fx.update(dt);
+  }
+
+  /** Лампа морозилки ночью: где висит и насколько горит. null – горит день. */
+  lamp: { x: number; y: number; power: number } | null = null;
+  /** Свет персонажа: днем сверху слева и чуть за курсором, ночью – лампа. */
+  shine(c: Card): void {
+    const a = c.actor!, b = a.box, k = c.k.x;
+    const h = b[3];
+    if (this.isNight) {
+      const l = this.lamp ?? { x: c.x.x, y: 0, power: 0 };
+      const lx = (l.x - c.x.x) / k, ly = (l.y - c.y.x) / k;
+      // Лампа далеко, но светить должна сбоку-сверху: приближаем ее к персонажу по той же линии.
+      const d = Math.hypot(lx, ly) || 1, r = Math.min(d, h * 1.1);
+      a.light = { x: (lx / d) * r, y: (ly / d) * r, z: h * 0.65, night: 1, lamp: l.power };
+      c.fall = [clamp(-lx * 0.05, -26, 26), 14];
+    } else {
+      const p = this.input.pointer;
+      const dx = clamp((p.x - c.x.x) / k, -400, 400) * 0.14, dy = clamp((p.y - c.y.x) / k, -300, 300) * 0.08;
+      a.light = { x: b[0] + b[2] * 0.22 + dx, y: b[1] + h * 0.02 + dy, z: h * 0.66, night: 0, lamp: 0 };
+      c.fall = [5 - dx * 0.08, 12];
+    }
   }
 
   destroy(): void {

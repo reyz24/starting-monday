@@ -3,7 +3,8 @@ export const CAL = { x: 66, y: 200, w: 1484, h: 506, head: 50, bottom: 698 };
 
 export interface Rect { x: number; y: number; w: number; h: number }
 /** Место дела: x – середина, feet – где стоит, k – масштаб рисунка. */
-export interface Slot { x: number; feet: number; k: number }
+/** room – сколько места по ширине у цифры. */
+export interface Slot { x: number; feet: number; k: number; room: number }
 /** Рисунок: ширина и высота в единицах SVG, форма, поправка роста внутри формы. */
 export interface Body { w: number; h: number; form: number; grow: number }
 
@@ -46,7 +47,7 @@ export function todaySlots(col: Rect, bodies: Body[]): Slot[] {
     const total = row.reduce((s, b) => s + b.w * b.grow * k, 0);
     const gap = (col.w - total) / (row.length + 1);
     let x = col.x + gap;
-    for (const b of row) { const w = b.w * b.grow * k; out.push({ x: x + w / 2, feet, k: k * b.grow }); x += w + gap; }
+    for (const b of row) { const w = b.w * b.grow * k; out.push({ x: x + w / 2, feet, k: k * b.grow, room: Math.max(90, w + gap) }); x += w + gap; }
   });
   return out;
 }
@@ -68,7 +69,7 @@ export function futureSlots(col: Rect, bodies: Body[], sunday: boolean, tape: bo
     const room = rows === 1 ? 250 : step - 4;
     const k = Math.min(SMALL[b.form]! * b.grow, room / b.h, (cw * (cols === 1 ? 1.24 : 1.3)) / b.w);
     const feet = rows === 1 ? Math.min(last, 570 + (b.h * k) / 4) : last - (rows - 1 - row) * step;
-    return { x: cx, feet, k };
+    return { x: cx, feet, k, room: cols === 1 ? 170 : cw * 0.94 };
   });
 }
 

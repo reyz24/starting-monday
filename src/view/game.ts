@@ -17,6 +17,8 @@ export class Game {
   hasRun = false;
   /** Сохранение было, но не прочиталось. */
   broken = false;
+  /** Холодильник, который только что открылся: экран покажет и забудет. */
+  unlocked: FridgeCode | null = null;
 
   constructor() {
     this.meta = decodeMeta(store.getItem(META_KEY));
@@ -64,7 +66,7 @@ export class Game {
       if (e.t === 'meet' && !this.meta.journal.includes(e.key)) { this.meta.journal.push(e.key); changed = true; }
       if (e.t === 'month') {
         const f: FridgeCode = e.month === 1 ? 'student' : 'granny';
-        if (!this.meta.fridges.includes(f)) { this.meta.fridges.push(f); changed = true; }
+        if (!this.meta.fridges.includes(f)) { this.meta.fridges.push(f); this.unlocked = f; changed = true; }
       }
       if (e.t === 'bossDown' && this.state.boss) {
         this.meta.gallery.unshift({ from: this.state.boss.from, power: e.power, week: this.state.week });

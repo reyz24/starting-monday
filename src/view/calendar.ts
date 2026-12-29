@@ -27,6 +27,7 @@ export class Calendar extends Container {
   private night = false;
   private lit = -1;
   readonly glow: Sprite;
+  private readonly rings = new Container();
 
   constructor() {
     super();
@@ -40,7 +41,8 @@ export class Calendar extends Container {
     shadow.position.set(CAL.x - 24, CAL.y - 16);
     this.addChild(shadow, this.g, this.marks);
     for (let i = 0; i < 7; i++) { const s = sprite(textTexture('Пн', { size: 24, color: '#ffffff' })); this.heads.push(s); this.addChild(s); }
-    for (let i = 0; i < 31; i++) { const r = ui('ring'); r.position.set(90 + i * 48.4, 200); this.addChild(r); }
+    for (let i = 0; i < 31; i++) { const r = ui('ring'); r.position.set(90 + i * 48.4, 200); this.rings.addChild(r); }
+    this.addChild(this.rings);
     this.glow = sprite(dashed(180, 434));
     this.glow.visible = false;
     this.addChild(this.glow);
@@ -61,7 +63,7 @@ export class Calendar extends Container {
     }, ease.inOut);
   }
 
-  setNight(on: boolean): void { this.night = on; this.draw(); }
+  setNight(on: boolean): void { this.night = on; this.rings.tint = on ? 0x5a63b0 : 0xffffff; this.draw(); }
   /** Подсветить заголовок дня: туда светит лампа. */
   light(day: number): void { if (this.lit !== day) { this.lit = day; this.draw(); } }
   /** Клетка качнула головой: сюда нельзя. */

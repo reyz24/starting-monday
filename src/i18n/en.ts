@@ -20,6 +20,7 @@ export const en: Texts = {
   ding: 'CLANG!',
   sleep: 'Sleep',
   toShop: 'Next',
+  dayOff: 'Day off',
   shop: {
     habits: 'Habits', foods: 'Food', reroll: 'Other shelves: 1', leave: 'To a new week', sold: 'Taken', note: 'Take what you like. Pay in coupons.',
     replaceHabit: 'No room. What goes out?', replaceFood: 'Shelf is full. What goes out?', poor: 'Not enough coupons', cancel: 'Leave it as is',

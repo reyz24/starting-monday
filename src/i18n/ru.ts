@@ -25,6 +25,7 @@ export const ru: Texts = {
   ding: 'ДЗЫНЬ!',
   sleep: 'Спать',
   toShop: 'Дальше',
+  dayOff: 'Выходной',
   shop: {
     habits: 'Привычки', foods: 'Еда', reroll: 'Другие полки: 1', leave: 'В новую неделю', sold: 'Забрал', note: 'Бери что хочешь. Плати купонами.',
     replaceHabit: 'Места нет. Что убрать?', replaceFood: 'Полка занята. Что убрать?', poor: 'Не хватает купонов', cancel: 'Оставить как есть',

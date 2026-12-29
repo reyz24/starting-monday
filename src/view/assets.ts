@@ -14,6 +14,12 @@ interface Art { cast: Record<string, CastInfo>; atlases: Record<string, { size: 
 /** Кусок атласа: текстура и место в единицах рисунка. */
 export interface Piece { texture: Texture; x: number; y: number; scale: number; atlas: string }
 
+/** Живой пластик: выключается параметром plastic=0. */
+export const plastic = {
+  on: new URLSearchParams(location.search).get('plastic') !== '0',
+  grid: 34,
+};
+
 let art: Art;
 const base = `${import.meta.env.BASE_URL}art/`;
 const sources = new Map<string, Texture>();
@@ -71,7 +77,8 @@ export function atlasesFor(s: State): Theme[] {
 }
 /** Остальное догружаем в фоне, по одному, чтобы не мешать игре. */
 export async function loadRest(first: readonly string[] = []): Promise<void> {
-  for (const name of [...first, ...THEME_LIST, 'bg-shop']) { try { await loadAtlas(name); } catch { /* попробуем, когда понадобится */ } }
+  const relief = plastic.on ? THEME_LIST.map((t) => `${t}-n`) : [];
+  for (const name of [...first.filter((n) => plastic.on || !n.endsWith('-n')), 'bg-shop', ...THEME_LIST, ...relief]) { try { await loadAtlas(name); } catch { /* попробуем, когда понадобится */ } }
 }
 
 // ---------- ночь ----------
