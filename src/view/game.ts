@@ -1,0 +1,95 @@
+// Заход и то, что живет между заходами. Экран спрашивает и выполняет действия только здесь.
+import { apply, isMonthStart, newRun, retryMonth } from '../core/rules.ts';
+import {
+  META_KEY, RUN_KEY, decodeMeta, decodeRun, encodeMeta, encodeRun, newMeta, safeStore, type Meta,
+} from '../core/save.ts';
+import type { Action, FridgeCode, GameEvent, Result, State } from '../core/types.ts';
+
+export type { Meta } from '../core/save.ts';
+const store = safeStore(() => window.localStorage);
+const GALLERY_MAX = 60;
+
+export class Game {
+  state!: State;
+  checkpoint!: State;
+  meta: Meta;
+  /** Есть заход, который можно продолжить. */
+  hasRun = false;
+  /** Сохранение было, но не прочиталось. */
+  broken = false;
+
+  constructor() {
+    this.meta = decodeMeta(store.getItem(META_KEY));
+    const text = store.getItem(RUN_KEY);
+    const saved = decodeRun(text);
+    this.broken = !!text && !saved;
+    if (saved && saved.state.phase !== 'won' && saved.state.phase !== 'lost') {
+      this.state = saved.state;
+      this.checkpoint = saved.checkpoint;
+      this.hasRun = true;
+    }
+  }
+
+  start(fridge: FridgeCode = this.meta.fridge, seed = (Math.random() * 0x7fffffff) | 0): void {
+    this.state = newRun(seed, fridge, { calm: this.meta.settings.calm, scripted: this.meta.runs === 0, journal: this.meta.journal });
+    this.checkpoint = this.state;
+    this.meta.runs++;
+    this.hasRun = true;
+    this.broken = false;
+    this.saveMeta();
+    this.save();
+  }
+
+  retry(): void {
+    this.state = this.checkpoint = retryMonth(this.checkpoint, this.meta.journal);
+    this.hasRun = true;
+    this.save();
+  }
+
+  do(action: Action): Result {
+    const r = apply(this.state, action);
+    if (r.refused) return r;
+    this.state = r.state;
+    this.learn(r.events);
+    if (isMonthStart(this.state) && this.state.week > this.checkpoint.week) this.checkpoint = this.state;
+    if (this.state.phase === 'won' || this.state.phase === 'lost') this.hasRun = false;
+    this.save();
+    return r;
+  }
+
+  /** Журнал, галерея и холодильники сохраняются сразу, даже если заход бросили. */
+  private learn(events: GameEvent[]): void {
+    let changed = false;
+    for (const e of events) {
+      if (e.t === 'meet' && !this.meta.journal.includes(e.key)) { this.meta.journal.push(e.key); changed = true; }
+      if (e.t === 'month') {
+        const f: FridgeCode = e.month === 1 ? 'student' : 'granny';
+        if (!this.meta.fridges.includes(f)) { this.meta.fridges.push(f); changed = true; }
+      }
+      if (e.t === 'bossDown' && this.state.boss) {
+        this.meta.gallery.unshift({ from: this.state.boss.from, power: e.power, week: this.state.week });
+        this.meta.gallery.length = Math.min(this.meta.gallery.length, GALLERY_MAX);
+        changed = true;
+      }
+      if (e.t === 'win') { this.meta.wins++; changed = true; }
+    }
+    if (changed) this.saveMeta();
+  }
+
+  save(): void {
+    if (this.hasRun) store.setItem(RUN_KEY, encodeRun({ state: this.state, checkpoint: this.checkpoint }));
+    else store.removeItem(RUN_KEY);
+  }
+  saveMeta(): void { store.setItem(META_KEY, encodeMeta(this.meta)); }
+
+  reset(): void {
+    const { settings } = this.meta;
+    this.meta = { ...newMeta(), settings };
+    this.hasRun = false;
+    store.removeItem(RUN_KEY);
+    this.saveMeta();
+  }
+
+  /** Только для отладки. */
+  load(s: State): void { this.state = s; this.checkpoint = s; this.hasRun = true; this.save(); }
+}

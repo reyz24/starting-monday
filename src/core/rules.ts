@@ -370,13 +370,17 @@ function night(s: State, log: Log): void {
   s.phase = 'morning';
 }
 
+/** Только для ботов: «Ученик» просчитывает ходы, не зная пар, которых еще не видел. В игре всегда null. */
+let known: ((key: string) => boolean) | null = null;
+export const imagineOnly = (filter: ((key: string) => boolean) | null): void => { known = filter; };
+
 /** Первая пара по порядку в клетке, которая есть в таблице встреч. */
 function meetOnce(s: State, day: number, log: Log): boolean {
   const cell = s.cells[day]!;
   for (let i = 0; i < cell.length; i++) {
     for (let j = i + 1; j < cell.length; j++) {
       const m = findMeeting(cell[i]!.code, cell[j]!.code);
-      if (!m) continue;
+      if (!m || (known && !known(m.key))) continue;
       const [first, second] = cell[i]!.code === m.first ? [cell[i]!, cell[j]!] : [cell[j]!, cell[i]!];
       const isNew = !s.journal.includes(m.key);
       if (isNew) s.journal = [...s.journal, m.key];

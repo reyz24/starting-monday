@@ -3,7 +3,10 @@ import { Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js
 import { KINDS } from '../core/content.ts';
 import { bossName, problemName } from '../core/names.ts';
 import { forecast, tagOf } from '../core/preview.ts';
-import { apply, newRun } from '../core/rules.ts';
+import { arrivalsFor } from '../core/rules.ts';
+import { NEEDS_TARGET } from '../core/items.ts';
+import { T } from '../i18n/index.ts';
+import { Game } from './game.ts';
 import type { Action, GameEvent, Problem, State } from '../core/types.ts';
 import type { Stage } from './app.ts';
 import { Input, inRect } from './input.ts';
@@ -14,7 +17,11 @@ const form = (p: { code: Problem['code']; power: number }): number => Math.min(K
 
 export function runDraft(stage: Stage): void {
   const { root } = stage;
-  let s = apply(newRun(Date.now(), 'yours', { scripted: true }), { t: 'startDay' }).state;
+  const game = new Game();
+  if (!game.hasRun) game.start();
+  if (game.state.phase === 'morning') game.do({ t: 'startDay' });
+  let s = game.state;
+  let holding: number | null = null;
   let log: string[] = [];
   const layer = new Container();
   root.addChild(layer);
@@ -33,8 +40,8 @@ export function runDraft(stage: Stage): void {
   };
   const go = (...actions: Action[]): void => {
     for (const a of actions) {
-      const r = apply(s, a);
-      s = r.state;
+      const r = game.do(a);
+      s = game.state;
       const lines = r.events.map(say).filter((x) => x !== null);
       if (a.t === 'endDay') log = lines;
     }
@@ -70,7 +77,7 @@ export function runDraft(stage: Stage): void {
     let from = { x, y };
     zones.push(input.add({
       z: 1, hit: inRect(x - 90 * k, y - 130 * k, 180 * k, 290 * k),
-      tap: () => { if (d === s.day) go({ t: 'hit', id: p.id }); },
+      tap: () => { if (holding !== null) { const slot = holding; holding = null; go({ t: 'food', slot, id: p.id }); } else if (d === s.day) go({ t: 'hit', id: p.id }); },
       drag: {
         start(at) {
           from = at;
@@ -107,7 +114,7 @@ export function runDraft(stage: Stage): void {
         const today = d === s.day;
         const [x, y, k] = [today ? r.x + (r.w * (i + 0.5)) / cell.length : r.x + r.w / 2, today ? 460 : 350 + i * 130, today ? 1.1 : 0.55];
         const c = card(p, x, y, k);
-        if (today || p.fresh) grab(p, c, d, x, y, k);
+        if (today || p.fresh || holding !== null) grab(p, c, d, x, y, k);
         layer.addChild(c);
       });
     });
@@ -123,7 +130,23 @@ export function runDraft(stage: Stage): void {
       } else layer.addChild(label('Выходной', 900, 460, 60));
       layer.addChild(button('Дальше', 1450, 800, () => go({ t: 'endSunday' })));
     }
-    if (s.phase === 'shop') layer.addChild(button('В новую неделю', 1450, 800, () => go({ t: 'leaveShop' }, { t: 'startDay' })));
+    s.foods.forEach((f, slot) => layer.addChild(button(`${T.goods[f].name}${holding === slot ? ' …' : ''}`, 180 + slot * 240, 800, () => {
+      if (NEEDS_TARGET.has(f)) { holding = holding === slot ? null : slot; draw(); } else go({ t: 'food', slot });
+    })));
+    layer.addChild(label(s.habits.map((h) => T.goods[h].name).join(', '), 800, 30, 22));
+    if (s.habits.includes('list') && s.phase === 'day') layer.addChild(label('Завтра: ' + arrivalsFor(s, s.day + 1).map((a) => KINDS[a.code].ru.name).join(', '), 800, 180, 20));
+    if (s.phase === 'shop') {
+      [...s.shop!.habits, ...s.shop!.foods].forEach((x, i) => {
+        if (!x) return;
+        layer.addChild(button(T.goods[x].name, 300 + i * 320, 400, () => go({ t: 'buy', offer: i, replace: 0 })), label(T.goods[x].text, 300 + i * 320, 470, 16));
+      });
+      layer.addChild(button(T.shop.reroll, 1200, 800, () => go({ t: 'reroll' })), button(T.shop.leave, 1450, 800, () => go({ t: 'leaveShop' }, { t: 'startDay' })));
+    }
+    if (s.phase === 'won' || s.phase === 'lost') {
+      layer.addChild(label(s.phase === 'won' ? 'Отпуск!' : 'Нервы кончились', 800, 450, 80));
+      if (s.phase === 'lost') layer.addChild(button(T.end.retry(T.months[Math.floor((game.checkpoint.week - 1) / 4)]!), 500, 800, () => { game.retry(); s = game.state; go({ t: 'startDay' }); }));
+      layer.addChild(button('Новый заход', 1100, 800, () => { game.start(); s = game.state; go({ t: 'startDay' }); }));
+    }
   }
   draw();
   if (new URLSearchParams(location.search).get('debug') === '1') Object.assign(window, { __sm: { get state(): State { return s; } } });

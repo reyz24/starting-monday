@@ -182,7 +182,7 @@ export const FOODS: Food[] = ['coffee', 'energy', 'pelmeni', 'tea', 'ice', 'komp
 
 export const FRIDGES: Record<FridgeCode, Fridge> = {
   yours: { code: 'yours', spoons: 20, forks: 0, nerves: 10, cap: 3, warm: false },
-  student: { code: 'student', spoons: 11, forks: 8, nerves: 8, cap: 3, warm: false },
+  student: { code: 'student', spoons: 11, forks: 8, nerves: 10, cap: 3, warm: false },
   granny: { code: 'granny', spoons: 16, forks: 0, nerves: 12, cap: 4, warm: true },
 };
 
@@ -194,7 +194,7 @@ export const REROLL_PRICE = 1;
 export const CALM = { nerves: 16, rate: 0.88 };
 
 /** Среднее число новых дел в день по неделям 1–12. */
-export const ARRIVALS = [1.6, 1.8, 2.0, 2.2, 2.3, 2.4, 2.6, 2.7, 2.7, 2.8, 3.0, 3.2];
+export const ARRIVALS = [1.6, 1.8, 2.0, 2.2, 2.3, 2.4, 2.6, 2.7, 2.7, 2.8, 2.9, 3.0];
 
 /** Что меняется по месяцам: доля «СРОЧНО», доля «КОНВЕРТА» среди остальных, прибавка к силе. */
 export const MONTHS = [
@@ -208,3 +208,7 @@ export const themesOf = (themes: Theme[], week: number): Theme[] => {
   const m = monthOf(week) * 2;
   return themes.slice(m, m + 3);
 };
+
+/** Форма дела по силе: 1–3 – первая, 4–7 – вторая, от 8 – третья, если она нарисована. */
+export const formOf = (code: KindCode, power: number): 1 | 2 | 3 =>
+  power >= 8 ? KINDS[code].forms : power >= 4 ? 2 : 1;

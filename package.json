@@ -12,7 +12,10 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "test": "tsc --noEmit && vitest run",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "balance": "node src/bots/balance.ts",
+    "balance:quick": "node src/bots/balance.ts --quick",
+    "minutes": "node src/bots/minutes.ts"
   },
   "devDependencies": {
     "@playwright/test": "~1.66",
