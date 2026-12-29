@@ -15,7 +15,9 @@
     "build": "tsc --noEmit && vite build",
     "balance": "node src/bots/balance.ts",
     "balance:quick": "node src/bots/balance.ts --quick",
-    "minutes": "node src/bots/minutes.ts"
+    "minutes": "node src/bots/minutes.ts",
+    "art": "node tools/art.mjs",
+    "test:e2e": "node tools/pw.mjs test"
   },
   "devDependencies": {
     "@playwright/test": "~1.66",
