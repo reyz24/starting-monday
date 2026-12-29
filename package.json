@@ -1,0 +1,33 @@
+{
+  "name": "starting-monday",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "С понедельника / Starting Monday: a turn-based roguelike puzzle about procrastination",
+  "author": "Александр Соснов",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run",
+    "build": "tsc --noEmit && vite build"
+  },
+  "devDependencies": {
+    "@playwright/test": "~1.66",
+    "@types/node": "^26.6.12",
+    "fast-check": "~5.0",
+    "typescript": "~7.1",
+    "vite": "~8.4",
+    "vitest": "~5.1"
+  },
+  "dependencies": {
+    "@fontsource/caveat": "^6.0.1",
+    "@fontsource/dela-gothic-one": "^6.0.1",
+    "@fontsource/nunito": "^6.0.1",
+    "@fontsource/pacifico": "^6.0.1",
+    "@fontsource/rubik": "^6.0.0",
+    "pixi.js": "~8.24"
+  }
+}

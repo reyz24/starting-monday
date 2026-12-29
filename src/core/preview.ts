@@ -1,0 +1,66 @@
+// Прогноз для подсказок: сила к утру каждого дня и знакомые в клетке. Встречи в силу не входят.
+import { KINDS, SUNDAY, findMeeting } from './content.ts';
+import { has } from './items.ts';
+import { ageOne, canMove, findProblem } from './rules.ts';
+import type { MeetingOutcome, Problem, State } from './types.ts';
+
+export interface DayForecast {
+  day: number;
+  allowed: boolean;
+  /** Сила к утру этого дня; 0 – к этому утру дела уже нет; null – конверт, не видно. */
+  power: number | null;
+  /** null – знакомых нет, 'unknown' – есть, но пара еще не открыта. */
+  pair: MeetingOutcome | 'unknown' | null;
+  withId: number | null;
+}
+
+export function forecast(s: State, id: number): DayForecast[] {
+  const f = findProblem(s, id);
+  if (!f) return [];
+  const { p, day: from } = f;
+  const hidden = p.sticker === 'envelope';
+  const ghost = { code: p.code, power: p.power, age: p.age, iced: p.iced };
+  let alive = true;
+  const out: DayForecast[] = [];
+  for (let day = s.day + 1; day <= SUNDAY; day++) {
+    if (alive) {
+      const fate = ageOne(ghost, day - 1, s);
+      if (fate === 'gone' || fate === 'nerve' || fate === 'coupons') alive = false;
+    }
+    let pair: DayForecast['pair'] = null;
+    let withId: number | null = null;
+    if (!hidden) {
+      for (const other of s.cells[day]!) {
+        if (other.id === id || other.sticker === 'envelope') continue;
+        const m = findMeeting(p.code, other.code);
+        if (!m) continue;
+        pair = s.journal.includes(m.key) ? m.outcome : 'unknown';
+        withId = other.id;
+        break;
+      }
+    }
+    out.push({ day, allowed: day === from || !canMove(s, p, from, day), power: hidden ? null : alive ? ghost.power : 0, pair, withId });
+  }
+  return out;
+}
+
+/** Бирка с характером: число показывает, сколько ночей осталось. */
+export type Tag = { t: 'plus'; n: number } | { t: 'double' } | { t: 'waits' } | { t: 'minus'; n: number }
+  | { t: 'leaves'; nights: number } | { t: 'boom'; nights: number } | { t: 'gift'; nights: number } | { t: 'hidden' } | { t: 'iced' };
+
+export function tagOf(s: Pick<State, 'habits'>, p: Problem): Tag {
+  if (p.sticker === 'envelope') return { t: 'hidden' };
+  if (p.iced) return { t: 'iced' };
+  const fast = has(s, 'melt') ? 1 : 0;
+  switch (KINDS[p.code].nature) {
+    case 'plus1': return { t: 'plus', n: 1 };
+    case 'plus2': return { t: 'plus', n: 2 };
+    case 'double': return { t: 'double' };
+    case 'flat': return { t: 'waits' };
+    case 'minus1': return { t: 'minus', n: 1 + fast };
+    case 'gone2': return { t: 'leaves', nights: Math.max(1, 2 - fast - p.age) };
+    case 'bomb3': return p.age >= 3 ? { t: 'waits' } : { t: 'boom', nights: 3 - p.age };
+    case 'gift2': return { t: 'gift', nights: Math.max(1, 2 - fast - p.age) };
+    case 'gift3': return { t: 'gift', nights: Math.max(1, 3 - fast - p.age) };
+  }
+}
