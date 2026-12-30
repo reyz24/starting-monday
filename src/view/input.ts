@@ -69,6 +69,8 @@ export class Input {
     if (this.active?.zone === zone && !this.active.dragging) this.active.zone = null;
   }
 
+  /** Зона, на которой держат палец или кнопку. */
+  get pressed(): Zone | null { return this.active?.zone ?? null; }
   get dragging(): boolean { return !!this.active?.dragging; }
 
   cancel(): void {

@@ -25,7 +25,7 @@
    },
    "tomorrow": {
     "main": "Откладывать бесплатно. Перетащи стоматолога на вторник.",
-    "voice": "Завтра придет его знакомая. Увидишь.",
+    "voice": "Завтра придет его пациентка. Увидишь.",
     "caption": "таким он станет, если ждать"
    },
    "sleep": {
@@ -37,8 +37,8 @@
     "voice": "Бирка всегда говорит, что дело сделает ночью."
    },
    "meet": {
-    "main": "Мама и стоматолог знакомы. Положи обоих на среду.",
-    "voice": "Знакомых своди в один день."
+    "main": "Мама записана к стоматологу. Положи обоих на среду.",
+    "voice": "Займутся друг другом, а не тобой."
    },
    "meetSecond": {
     "main": "Теперь второго туда же.",
@@ -50,7 +50,7 @@
    },
    "free": {
     "main": "Оба ушли сами. Ложек потрачено: ноль.",
-    "voice": "Вот это и есть «с умом»."
+    "voice": "Знак [?] у дела – где-то на дверце его знакомый."
    },
    "urgent": {
     "main": "Бирка [уйдет: 2]: через две ночи исчезнет само. Отложи на пятницу.",
@@ -94,6 +94,7 @@
   },
   "card": {
    "title": "Дальше без меня. Вот памятка",
+   "titleMay": "Сразу в май? Смело. Вот памятка",
    "rows": [
     {
      "head": "Растет",
@@ -109,11 +110,12 @@
     },
     {
      "head": "Знакомы",
-     "text": "В один день: чаще всего уходят оба."
+     "text": "Сведи в один день: чаще всего уходят оба."
     }
    ],
-   "voice": "Теперь ложек {n}, а дела каждый раз новые. Памятка живет под знаком [?].",
-   "button": "Играть"
+   "voice": "Теперь ложек {n}, а дела каждый раз новые. Памятка живет под синим «?».",
+   "button": "Играть",
+   "like": "как протечка и сантехник"
   },
   "tips": {
    "boom": "Фитиль: через {n} {n:ночь|ночи|ночей} станет на 5 сильнее. Успей раньше.",
@@ -122,7 +124,7 @@
    "short": "Босс уже {boss}, а ложек {spoons}. Не хватит {n} – минус {bite} {bite:нерв|нерва|нервов}.",
    "split": "Добивать не обязательно: сбей пару единиц, а остаток отложи.",
    "undo": "Передумал? До ночи его можно взять обратно.",
-   "question": "[?] – там лежит знакомый. Чем кончится, увидишь ночью.",
+   "question": "У обоих знак [?]: они знакомы. Сведи их в один день.",
    "known": "Эту пару ты уже видел. Значок покажет, чем кончится.",
    "glued": "Склеились. Знакомства бывают и вредные. Я записал в журнал.",
    "eaten": "Один съел другого и подрос. Я записал в журнал.",
@@ -150,7 +152,8 @@
    "coupons": "купоны",
    "habits": "привычки",
    "food": "еда",
-   "monday": "новая неделя: {n} {n:ложка|ложки|ложек}"
+   "monday": "новая неделя: {n} {n:ложка|ложки|ложек}",
+   "month": "месяц позади: +{n} {n:нерв|нерва|нервов}"
   },
   "forecast": {
    "enough": "ложек хватит",
@@ -187,15 +190,15 @@
     "На один раз. Покупается в воскресенье вечером."
    ],
    "card": "{n} {n:ложка|ложки|ложек}",
-   "friends": "Знакомы: {who}.",
-   "noFriends": "Знакомых пока не нашли.",
+   "friends": "Еще знает: {who}.",
    "now": {
     "leaves": "исчезнет через {n} {n:ночь|ночи|ночей}",
     "boom": "через {n} {n:ночь|ночи|ночей} +5, потом не растет",
     "gift": "уйдет через {n} {n:ночь|ночи|ночей} и оставит подарок",
     "minus": "слабеет на {n} за ночь",
     "iced": "не меняется до воскресенья"
-   }
+   },
+   "near": "Знакомые на дверце: {who}."
   },
   "natures": {
    "plus1": [
@@ -294,7 +297,8 @@
     ]
    ],
    "again": "Пройти обучение заново",
-   "againAsk": "Текущий заход пропадет. Начать обучение?"
+   "againAsk": "Текущий заход пропадет. Начать обучение?",
+   "meetHow": "Знакомы те, кто связан по жизни: диета и торт. На дверце у них знак [?], все пары – в журнале."
   },
   "outcome": {
    "C": "ушли оба",
@@ -320,6 +324,15 @@
     "meet": "Своди знакомых в один день: многие уходят бесплатно.",
     "save": "Каждый день сверяй ложки с боссом. К субботе должно хватать."
    }
+  },
+  "title": {
+   "lead": "Отложить можно все. Но отложенное живет."
+  },
+  "journal": {
+   "title": "Журнал: кто с кем знаком",
+   "sub": "знакомых: {m}, найдено: {n}",
+   "unknown": "Еще не виделись",
+   "hint": "Сведи в один день – увидишь, чем кончится."
   }
  },
  "en": {
@@ -348,7 +361,7 @@
    },
    "tomorrow": {
     "main": "Putting off is free. Drag the dentist to Tuesday.",
-    "voice": "Someone he knows shows up tomorrow. You’ll see.",
+    "voice": "His patient shows up tomorrow. You’ll see.",
     "caption": "what he grows into if you wait"
    },
    "sleep": {
@@ -360,8 +373,8 @@
     "voice": "The tag always says what a chore does at night."
    },
    "meet": {
-    "main": "Mom and the dentist know each other. Put both on Wednesday.",
-    "voice": "Friends go on the same day."
+    "main": "Mom has an appointment with the dentist. Put both on Wednesday.",
+    "voice": "They’ll keep each other busy."
    },
    "meetSecond": {
     "main": "Now the other one, same day.",
@@ -373,7 +386,7 @@
    },
    "free": {
     "main": "Both left on their own. Spoons spent: zero.",
-    "voice": "That’s what “wisely” looks like."
+    "voice": "A [?] on a chore: someone it knows is on the door."
    },
    "urgent": {
     "main": "The [leaves: 2] tag: gone after two nights. Put it on Friday.",
@@ -417,6 +430,7 @@
   },
   "card": {
    "title": "You’re on your own. Here’s a cheat sheet",
+   "titleMay": "Straight to May? Bold. Here’s the cheat sheet",
    "rows": [
     {
      "head": "It grows",
@@ -435,8 +449,9 @@
      "text": "Same day: most of the time both leave."
     }
    ],
-   "voice": "{n} spoons from now on, and new chores every time. The cheat sheet lives under [?].",
-   "button": "Play"
+   "voice": "{n} spoons from now on, and new chores every time. The cheat sheet lives under the blue “?”.",
+   "button": "Play",
+   "like": "like a leak and a plumber"
   },
   "tips": {
    "boom": "A fuse: in {n} {n:night|nights|nights} it gets 5 stronger. Be quicker.",
@@ -445,7 +460,7 @@
    "short": "The boss is at {boss}, you have {spoons}. {n} short means {bite} {bite:nerve|nerves|nerves} lost.",
    "split": "No need to finish it: knock off a few and put off the rest.",
    "undo": "Changed your mind? You can take it back until night.",
-   "question": "[?] – someone it knows is there. Tonight you’ll see how it ends.",
+   "question": "Both have a [?]: they know each other. Put them on the same day.",
    "known": "You’ve seen this pair. The icon shows how it ends.",
    "glued": "They got taped together. Some friends are trouble. It’s in the journal.",
    "eaten": "One ate the other and grew. It’s in the journal.",
@@ -473,7 +488,8 @@
    "coupons": "coupons",
    "habits": "habits",
    "food": "food",
-   "monday": "new week: {n} {n:spoon|spoons|spoons}"
+   "monday": "new week: {n} {n:spoon|spoons|spoons}",
+   "month": "one month down: +{n} {n:nerve|nerves|nerves}"
   },
   "forecast": {
    "enough": "enough spoons",
@@ -510,15 +526,15 @@
     "Works once. Buy one on Sunday night."
    ],
    "card": "{n} {n:spoon|spoons|spoons}",
-   "friends": "Knows: {who}.",
-   "noFriends": "No known friends yet.",
+   "friends": "Also knows: {who}.",
    "now": {
     "leaves": "gone in {n} {n:night|nights|nights}",
     "boom": "+5 in {n} {n:night|nights|nights}, then stops",
     "gift": "leaves in {n} {n:night|nights|nights} with a present",
     "minus": "loses {n} a night",
     "iced": "frozen until Sunday"
-   }
+   },
+   "near": "Knows on the door: {who}."
   },
   "natures": {
    "plus1": [
@@ -617,7 +633,8 @@
     ]
    ],
    "again": "Replay the tutorial",
-   "againAsk": "The current run will be lost. Start the tutorial?"
+   "againAsk": "The current run will be lost. Start the tutorial?",
+   "meetHow": "They’re linked in real life too, like a diet and a cake. Look for the [?], check the journal."
   },
   "outcome": {
    "C": "both left",
@@ -643,6 +660,15 @@
     "meet": "Put friends on the same day: many leave for free.",
     "save": "Check spoons against the boss every day. By Saturday you need enough."
    }
+  },
+  "title": {
+   "lead": "Put anything off. It won’t wait quietly."
+  },
+  "journal": {
+   "title": "Journal: who knows whom",
+   "sub": "friends: {m}, found: {n}",
+   "unknown": "Haven’t met yet",
+   "hint": "Put them on the same day and see what happens."
   }
  }
 }

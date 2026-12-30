@@ -18,6 +18,7 @@ import { Hud } from './hud.ts';
 import { inRect, type Input, type Point, type Zone } from './input.ts';
 import { clamp, clock, ease, freeze, onFrame, rand, tween, wait } from './juice.ts';
 import { futureSlots, todaySlots } from './layout.ts';
+import { Links } from './links.ts';
 import { Info, pill, popPill, type Mood } from './marks.ts';
 import { Particles } from './particles.ts';
 import { cached, paint, plate, setLabel, sprite, textTexture, widthOf } from './text.ts';
@@ -37,6 +38,8 @@ export class Door {
   readonly shadows = new Container();
   readonly cardLayer = new Container();
   readonly topLayer = new Container();
+  /** Знаки знакомства и линии: над карточками, под числами над днями. */
+  readonly links = new Links(this);
   readonly fx = new Particles();
   readonly over = new Container();
   /** Поверх дверцы и ее сцен: уроки, ярлыки, карточки по наведению. Живет рядом с дверцей, а не внутри. */
@@ -75,6 +78,8 @@ export class Door {
   onMenu: () => void = () => {};
   /** Дела молчат, пока говорит урок. */
   hush: () => boolean = () => false;
+  /** Урок на экране (не подсказка по случаю): наведение на дело молчит. */
+  taught: () => boolean = () => false;
   /** Урок затемнил дверцу: подсказки по наведению не выходят. */
   dimmed = false;
   /** Действие не прошло, потому что урок просит другое. */
@@ -88,7 +93,7 @@ export class Door {
     this.stage = stage;
     this.game = game;
     this.input = input;
-    this.root.addChild(this.bgDay, this.bgNight, this.seam, this.cal, this.tomorrow, this.shadows, this.cardLayer, this.topLayer, this.hints, this.hud.root, this.vignette, this.scene, this.front, this.bubble, this.over, this.fx);
+    this.root.addChild(this.bgDay, this.bgNight, this.seam, this.cal, this.tomorrow, this.shadows, this.cardLayer, this.topLayer, this.links.root, this.hints, this.hud.root, this.vignette, this.scene, this.front, this.bubble, this.over, this.fx);
     this.bgNight.visible = this.vignette.visible = false;
     this.vignette.anchor.set(0);
     this.menuButton();
@@ -226,18 +231,25 @@ export class Door {
       default: return nature === 'gift2' || nature === 'gift3' ? base('gift') : base(nature);
     }
   }
-  /** Карточка дела: цена, бирка, знакомые из журнала. Само дело не закрывает. */
+  /** Карточка дела: цена, бирка, с кем его можно свести сейчас и кого еще оно знает. Встает над головой, чтобы не закрыть соседей и их знаки. */
   private cardInfo(c: Card, ms?: number): void {
     if (c.gone || this.dimmed) return;
     const { p } = c;
-    const half = Math.max(60, (c.box[2] / 2) * c.k.x) + 14 + Info.W / 2;
-    const x = c.center.x + half + Info.W / 2 > 1592 ? c.center.x - half : c.center.x + half;
-    if (c.hidden) return this.showInfo(T.envelope, L.tips.envelope, x, c.center.y, 'mid', ms);
-    const pals = this.state.journal.filter((k) => k.split('+').includes(p.code)).map((k) => KINDS[k.split('+').find((x) => x !== p.code) as Problem['code']][lang].name);
-    this.showInfo(problemName(p, lang), [
+    const show = (head: string, body: string): void => {
+      const top = c.slot.feet - c.box[3] * c.slot.k - 27;
+      if (top - Info.tall(head, body) >= 70) return this.showInfo(head, body, c.center.x, top, 'up', ms);
+      const half = Math.max(60, (c.box[2] / 2) * c.k.x) + 14 + Info.W / 2;
+      this.showInfo(head, body, c.center.x + half + Info.W / 2 > 1592 ? c.center.x - half : c.center.x + half, c.center.y, 'mid', ms);
+    };
+    if (c.hidden) return show(T.envelope, L.tips.envelope);
+    const name = (code: Problem['code']): string => KINDS[code][lang].name;
+    const near = [...new Set(this.links.of(c.id).map((l) => this.cards.get(l.a === c.id ? l.b : l.a)!.p.code))];
+    const pals = this.state.journal.map((k) => k.split('+') as Problem['code'][]).filter((k) => k.includes(p.code)).map(([a, b]) => (a === p.code ? b! : a!)).filter((x) => !near.includes(x));
+    show(problemName(p, lang), [
       fill(L.hover.card, { n: c.shown }), `[${tagText(tagOf(this.state, p))}] ${this.meaning(p)}`,
-      pals.length ? fill(L.hover.friends, { who: pals.join(', ') }) : L.hover.noFriends,
-    ].join('\n'), x, c.center.y, 'mid', ms);
+      ...(near.length ? [fill(L.hover.near, { who: near.map(name).join(', ') })] : []),
+      ...(pals.length ? [fill(L.hover.friends, { who: pals.map(name).join(', ') })] : []),
+    ].join('\n'));
   }
 
   // ---------- вещи в морозилке ----------
@@ -299,6 +311,7 @@ export class Door {
       tap: () => this.tapCard(c),
       hover: (on) => {
         this.hideInfo();
+        this.hovered = on ? c : null;
         if (!on || this.playing || this.held) return;
         this.speak(c, 2200);
         this.infoAt = { t: clock.now + 0.7, open: () => this.cardInfo(c) };
@@ -316,7 +329,7 @@ export class Door {
     const idle: Zone = {
       z: 9, cursor: 'help',
       hit: (x, y) => !this.playing && !c.gone && this.state.phase === 'day' && !this.canTouch(c) && c.hits(x, y),
-      tap: no, hover: (on) => { this.hideInfo(); if (on && !this.playing && !this.held) this.infoAt = { t: clock.now + 0.7, open: () => this.cardInfo(c) }; },
+      tap: no, hover: (on) => { this.hideInfo(); this.hovered = on ? c : null; if (on && !this.playing && !this.held) this.infoAt = { t: clock.now + 0.7, open: () => this.cardInfo(c) }; },
       long: () => this.cardInfo(c, 4000),
       drag: { start: no, move: () => {}, drop: () => {}, cancel: () => {} },
     };
@@ -325,10 +338,19 @@ export class Door {
     return c;
   }
   private readonly zoneOf = new Map<Card, Zone[]>();
+  private hovered: Card | null = null;
+  /** Дело под курсором или под пальцем, пока его держат. */
+  get pointed(): Card | null {
+    if (this.taught()) return null;
+    const { pressed } = this.input;
+    const c = this.hovered ?? (pressed ? [...this.zoneOf].find(([, list]) => list.includes(pressed))?.[0] : null) ?? null;
+    return c && !c.gone ? c : null;
+  }
 
   removeCard(c: Card): void {
     for (const z of this.zoneOf.get(c) ?? []) this.input.remove(z);
     this.zoneOf.delete(c);
+    if (this.hovered === c) this.hovered = null;
     this.cards.delete(c.id);
     if (this.held === c) { this.held = null; this.hideHints(); }
     if (this.bubbleOf === c) this.hideBubble();
@@ -428,7 +450,7 @@ export class Door {
     this.tomorrow.visible = show;
     if (!show) { this.tomorrowKey = ''; return; }
     const list = arrivalsFor(s, s.day + 1);
-    const key = `${s.week}.${s.day}.${T.title}`;
+    const key = `${s.week}.${s.day}.${lang}`;
     const r = this.cal.cols[s.day + 1]!;
     this.tomorrow.position.set(r.x + r.w / 2, 288);
     if (key === this.tomorrowKey) return;
@@ -669,16 +691,12 @@ export class Door {
       this.hints.addChild(root);
       this.chips.push({ day: f.day, root, hot, cold, n, allowed });
     }
-    this.pairs = forecast(this.state, c.id).filter((f) => f.pair && f.allowed && f.power !== 0).map((f) => ({ day: f.day, pair: f.pair! }));
     this.hot = -2;
     this.heat(-1);
   }
   /** Прогноз без переноса: обучение показывает, во что вырастет Стоматолог. */
   showForecast(c: Card | null): void { if (this.held) return; if (c) { this.showHints(c); this.pinned = c; } else if (this.pinned) { this.pinned = null; this.hideHints(); } }
   private pinned: Card | null = null;
-  /** День, над которым у дела в руке знак «?» или, для открытой пары, значок исхода. */
-  chipDay(known: boolean): number { return this.held ? this.pairs.find((x) => (known ? x.pair !== 'unknown' : x.pair === 'unknown'))?.day ?? -1 : -1; }
-  private pairs: { day: number; pair: string }[] = [];
   private heat(day: number): void {
     if (day === this.hot) return;
     this.hot = day;
@@ -889,6 +907,7 @@ export class Door {
       }
       c.update(dt);
     }
+    this.links.update(dt);
     this.help.visible = this.helpShown;
     if (this.infoAt && clock.now >= this.infoAt.t) { const { open } = this.infoAt; this.infoAt = null; if (!this.playing && !this.held && !this.dimmed) open(); }
     if (this.info && (clock.now > this.infoUntil || this.playing)) this.hideInfo();

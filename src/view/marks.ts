@@ -23,14 +23,14 @@ export const MAIN = NUNITO(27, '#2f2147'), VOICE = CAVEAT(31, '#7a4fc0');
 const TAG = 0.78;
 const tagFont = (size: number): string => `900 ${Math.round(size * TAG)}px Nunito`;
 
-/** Слова строки: [бирка] – одно слово вместе с точкой после нее. Короткое слово держится за следующее, число и тире – за предыдущее. */
+/** Слова строки: [бирка] или знак знакомства [?] – одно слово вместе с точкой после нее. Короткое слово держится за следующее, число и тире – за предыдущее. */
 function atoms(text: string, ink: Ink): Atom[] {
   const out: Atom[] = [];
   const space = widthOf(' ', ink.font);
   let glue = false;
   for (const word of text.match(/(?:\[[^\]]+\]|[^\s[])+/g) ?? []) {
     const bits = (word.match(/\[[^\]]+\]|[^[]+/g) ?? []).map((x): Bit => (x.startsWith('[')
-      ? { text: x.slice(1, -1), tag: true, w: widthOf(x.slice(1, -1), tagFont(ink.size)) + ink.size * 0.8 }
+      ? { text: x.slice(1, -1), tag: true, w: x === '[?]' ? ink.size * 1.34 : widthOf(x.slice(1, -1), tagFont(ink.size)) + ink.size * 0.8 }
       : { text: x, tag: false, w: widthOf(x, ink.font) }));
     const w = bits.reduce((n, b) => n + b.w, 0);
     const back = /^(\d+[.,:!?]*|[–×+=])$/.test(word);
@@ -73,6 +73,19 @@ export function drawTag(g: Ctx, text: string, x: number, mid: number, size: numb
   g.textAlign = 'left'; g.fillStyle = '#5b4a86'; g.fillText(text, x + size * 0.275, mid + size * 0.28);
 }
 
+/** Знак знакомства: белый круг, внутри лиловый с желтым «?» или бледный под значок исхода. */
+export function drawFriend(g: Ctx, x: number, y: number, r: number, known = false): void {
+  shadow(g, r * 0.09, r * 0.18, r * 0.14, 'rgba(18,35,63,.35)');
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); noShadow(g);
+  const q = r * 18.5 / 22;
+  g.fillStyle = known ? '#EADFFF' : '#8A4BEB'; g.beginPath(); g.arc(x, y, q, 0, 7); g.fill();
+  if (known) return;
+  g.fillStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.ellipse(x - q * 0.36, y - q * 0.5, q * 0.48, q * 0.3, -0.6, 0, 7); g.fill();
+  g.font = `900 ${r * 29 / 22}px Rubik`; g.textAlign = 'center';
+  g.strokeStyle = '#6b35c9'; g.lineWidth = r * 0.14; g.strokeText('?', x, y + r * 0.46);
+  g.fillStyle = '#FFE45C'; g.fillText('?', x, y + r * 0.46);
+}
+
 /** Рисует строки: x – левый край или середина, y – верх первой строки. */
 export function write(g: Ctx, lines: Line[], ink: Ink, x: number, y: number, center = false): void {
   const space = widthOf(' ', ink.font);
@@ -81,7 +94,8 @@ export function write(g: Ctx, lines: Line[], ink: Ink, x: number, y: number, cen
     const base = y + ink.size * ink.step * (i + 0.5) + ink.size * 0.34;
     for (const a of l.atoms) {
       for (const b of a.bits) {
-        if (b.tag) drawTag(g, b.text, at + ink.size * 0.12, base - ink.size * 0.34, ink.size);
+        if (b.tag && b.text === '?') drawFriend(g, at + ink.size * 0.67, base - ink.size * 0.34, ink.size * 0.59);
+        else if (b.tag) drawTag(g, b.text, at + ink.size * 0.12, base - ink.size * 0.34, ink.size);
         else { g.font = ink.font; g.textAlign = 'left'; g.fillStyle = ink.color; g.fillText(b.text, at, base); }
         at += b.w;
       }
@@ -314,13 +328,15 @@ const HEAD = NUNITO(24, '#1E1B2E', 900, 1.2), BODY = NUNITO(20, '#5a5676', 700, 
 /** Белая карточка: заголовок и текст. Ноль – середина. */
 export class Info extends Container {
   static readonly W = 372;
+  /** Высота карточки с таким текстом. */
+  static tall(head: string, body: string): number { return Math.round(34 + tall(lay(head, HEAD, Info.W - 44), HEAD) + tall(lay(body, BODY, Info.W - 44), BODY)); }
   readonly h: number;
   private readonly pic: Sprite;
   constructor(head: string, body: string) {
     super();
     const w = Info.W, wrap = w - 44;
     const a = lay(head, HEAD, wrap), b = lay(body, BODY, wrap);
-    const h = this.h = Math.round(30 + tall(a, HEAD) + 4 + tall(b, BODY)), m = 30;
+    const h = this.h = Info.tall(head, body), m = 30;
     this.pic = sprite(once(`info|${head}|${body}`, () => paint(w + m * 2, h + m * 2, w / 2 + m, h / 2 + m, (g) => {
       shadow(g, 4, 9, 7, 'rgba(18,35,63,.36)');
       g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 16); g.fill(); noShadow(g);

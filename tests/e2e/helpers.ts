@@ -11,7 +11,10 @@ export interface Look {
   key: string; words: number; age: number; tip: boolean; button: boolean; text: string; note: Box | null; hand: Box | null;
   rings: { x: number; y: number; rx: number; ry: number }[]; bow: { x: number; y: number }[]; spots: { number: Box; tag: Box; name: Box } | null;
 }
+/** Знаки знакомства на дверце, в координатах поля. */
+export interface Marks { marks: { id: number; x: number; y: number; r: number; alpha: number; outcome: string | null }[]; links: { a: number; b: number; key: string; outcome: string | null; tonight: boolean }[] }
 export interface Sm {
+  links: Marks | null;
   lesson: Look | null; refusal: string; meeting: string; outlook: { tape: string; verdict: string; scared: number }; texts(): string[];
   state: State; meta: Meta; speed: number; frames: number; clock: { now: number }; idle: boolean; playing: boolean; dragging: boolean; still: boolean;
   card(id: number): CardInfo | null; load(s: State): void; day(d: number): { x: number; y: number }; at(x: number, y: number): { x: number; y: number }; cards: number[]; scene: string;
@@ -59,6 +62,7 @@ export async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__sm?.idle, null, { timeout: 40_000 * LONG });
 }
 export const lesson = (page: Page): Promise<Look | null> => page.evaluate(() => window.__sm.lesson);
+export const marks = (page: Page): Promise<Marks> => page.evaluate(() => window.__sm.links!);
 export const state = (page: Page): Promise<State> => page.evaluate(() => window.__sm.state);
 export async function card(page: Page, code: KindCode): Promise<CardInfo> {
   const c = await page.evaluate((k) => { const p = window.__sm.state.cells.flat().find((x) => x.code === k); return p ? window.__sm.card(p.id) : null; }, code);

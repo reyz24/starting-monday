@@ -3,6 +3,7 @@ import { Container, Graphics } from 'pixi.js';
 import { FIRST_ARRIVALS, TIPS, type LessonKey, type TipKey } from '../core/firstWeek.ts';
 import { KINDS, SUNDAY } from '../core/content.ts';
 import { biteOf } from '../core/items.ts';
+import type { Link } from '../core/links.ts';
 import { sundayForecast, tagOf, type Tag } from '../core/preview.ts';
 import type { GameEvent, KindCode, Problem, State } from '../core/types.ts';
 import { L, fill } from '../i18n/index.ts';
@@ -35,8 +36,6 @@ interface Lesson {
   hand?(): Gesture | null;
   open?(extra: Container): void;
   close?(): void;
-  /** Подсказка о дне держится, пока дело в руке. */
-  held?: true;
 }
 
 const LOW = 886;
@@ -69,6 +68,7 @@ export class Tutor {
     this.hand = new Hand(this.marks);
     this.skipPill();
     door.hush = () => !!this.open || (door.game.teaching && door.state.phase === 'day' && !!this.next());
+    door.taught = () => !!this.open && !this.open.tip;
     door.onStray = () => this.open?.note.shudder();
     door.onInfo = () => { if (this.open?.tip) this.close(true); };
     door.onRelabel = () => { if (this.open) this.close(false); this.skipPill(); };
@@ -324,7 +324,10 @@ export class Tutor {
     const eater = this.all((p) => this.events.some((e) => e.t === 'fed' && e.id === p.id));
     const split = this.all((p, d) => d === this.door.state.day && p.power >= 5);
     const gap = (s: State): number => { const f = sundayForecast(s); return f.power - f.hits; };
-    const chip = (kind: 'question' | 'known') => (): Oval[] => { const d = this.door.chipDay(kind === 'known'); const r = this.door.cal.cols[d]; return r ? [{ x: r.x + r.w / 2, y: 290, rx: 78, ry: 46 }] : []; };
+    // Двое, которых можно свести, а их еще не свели; на обоих знаках кольца.
+    const pair = (known: boolean): Link | undefined => this.door.links.all.find((l) => !!l.outcome === known && !l.tonight);
+    const both = (known: boolean) => (): Oval[] => { const l = pair(known); return (l ? [l.a, l.b] : []).flatMap((id) => { const p = this.door.links.spot(id); return p ? [{ x: p.x, y: p.y, rx: 34, ry: 32 }] : []; }); };
+    const friends = (key: 'question' | 'known'): Lesson => this.tip(key, (s) => day(s) && !!pair(key === 'known'), both(key === 'known'), undefined, { open: () => { this.door.links.pair = pair(key === 'known') ?? null; }, close: () => { this.door.links.pair = null; } });
     const slot = (at: P): Oval[] => [{ x: at.x, y: at.y, rx: 40, ry: 42 }];
     const up = (to: P) => (n: Rect): Bow => { const x = clamp(to.x + 60, n.x + 30, n.x + n.w - 30); return { from: { x, y: n.y - 4 }, via: { x: x - 4, y: n.y - 60 }, to: { x: to.x + 8, y: to.y + 56 } }; };
     const drinks = (s: State): number => s.foods.findIndex((f) => f === 'coffee' || f === 'energy');
@@ -338,8 +341,8 @@ export class Tutor {
       stamp: this.tip('stamp', (s) => day(s) && !!stamp()?.spots.stamp, () => { const t = stamp()?.spots.stamp; return t ? [{ x: t.x, y: t.y, rx: t.w / 2 + 18, ry: t.h / 2 + 16 }] : []; }),
       envelope: this.tip('envelope', (s) => day(s) && !!envelope(), () => this.bodyRing(envelope())),
       split: this.tip('split', (s) => day(s) && !!split(), () => this.numberRing(split())),
-      question: this.tip('question', () => this.door.chipDay(false) >= 0, chip('question'), undefined, { held: true }),
-      known: this.tip('known', () => this.door.chipDay(true) >= 0, chip('known'), undefined, { held: true }),
+      question: friends('question'),
+      known: friends('known'),
       glued: this.tip('glued', (s) => day(s) && !!glued(), () => this.bodyRing(glued())),
       eaten: this.tip('eaten', (s) => day(s) && !!eater(), () => this.bodyRing(eater())),
       undo: this.tip('undo', (s) => day(s) && !!undo(), () => this.bodyRing(undo())),
@@ -358,10 +361,10 @@ export class Tutor {
     return this.lessons.find((l) => !game.seen(l.key) && l.when(state)) ?? null;
   }
   private nextTip(): Lesson | null {
-    const { game, state: s, held } = this.door;
+    const { game, state: s } = this.door;
     // Не чаще одной в день и только после учебной недели.
     if (game.teaching || (s.scripted && s.week === 1) || s.week * 10 + s.day === this.tipDay) return null;
-    return this.tips.find((l) => !!l.held === !!held && !game.seen(l.key) && l.when(s)) ?? null;
+    return this.tips.find((l) => !game.seen(l.key) && l.when(s)) ?? null;
   }
 
   private show(l: Lesson, tip: boolean): void {
@@ -419,9 +422,9 @@ export class Tutor {
       if (o.l.over?.(s, o.from)) this.close(true);
       // Дело вернули обратно, и урок больше не о том: уберем, вернется, когда снова будет к месту.
       else if (!o.tip && !o.l.when(s)) this.close(false);
-      else if (o.tip ? clock.now - o.since > 9 || door.playing || (!!door.held && !o.l.held) : door.playing) this.close(o.tip);
+      else if (o.tip ? clock.now - o.since > 9 || door.playing || !!door.held : door.playing) this.close(o.tip);
       else this.draw();
-    } else if (door.held) { const t = this.nextTip(); if (t) this.show(t, true); } else if (quiet >= 0.45) {
+    } else if (quiet >= 0.45) {
       const l = this.next(), t = l ? null : this.nextTip();
       if (l) this.show(l, false); else if (t) this.show(t, true);
     }
@@ -434,7 +437,7 @@ export class Tutor {
   private draw(): void {
     const o = this.open!, { l } = o, t = clock.now - o.since;
     o.note.sway();
-    const away = !!this.door.held && !l.held;
+    const away = !!this.door.held;
     o.note.alpha += ((away ? 0.25 : 1) - o.note.alpha) * Math.min(1, clock.dt * 14);
     this.marks.alpha = 1;
     const ovals = l.rings?.() ?? [], bow = l.arrow?.(this.noteRect!) ?? null;

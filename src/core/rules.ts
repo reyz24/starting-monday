@@ -1,7 +1,7 @@
 // Правила: утро, удар, перенос, ночь, воскресенье, магазин.
 // Снаружи состояние неизменяемое: apply копирует его и правит копию. Боты зовут act напрямую на своей копии.
 import {
-  ARRIVALS, CALM, FOODS, FRIDGES, GROWING, HABITS, KINDS, KINDS_BY_THEME, MAX_FOODS, MAX_HABITS, MONTHS, PRICES, REROLL_PRICE,
+  ARRIVALS, CALM, FOODS, FRIDGES, GROWING, HABITS, KINDS, KINDS_BY_THEME, MAX_FOODS, MAX_HABITS, MAY_SHARE, MONTHS, PRICES, REROLL_PRICE,
   SUNDAY, THEME_LIST, WEEKS, findMeeting, monthOf, themesOf,
 } from './content.ts';
 import { AFTER_FIRST_HIT, FIRST_ARRIVALS, FIRST_SHOP, FIRST_SPOONS, FIRST_THEMES, isScripted, tutorAllows, tutorStep } from './firstWeek.ts';
@@ -11,7 +11,7 @@ import {
 } from './items.ts';
 import { STREAM, pick, shuffle, stream } from './rng.ts';
 import type {
-  Action, BossPart, Food, FridgeCode, GameEvent, Habit, KindCode, Problem, Refusal, Result, State, Sticker, Theme, Who,
+  Action, BossPart, Food, FridgeCode, GameEvent, Habit, KindCode, MeetingOutcome, Problem, Refusal, Result, State, Sticker, Theme, Who,
 } from './types.ts';
 
 type Log = GameEvent[] | null;
@@ -214,13 +214,16 @@ export function arrivalsFor(s: Pick<State, 'seed' | 'week' | 'calm' | 'themes' |
   const count = Math.floor(mean) + (rng() < mean % 1 ? 1 : 0);
   const month = MONTHS[monthOf(s.week)]!;
   const themes = themesOf(s.themes, s.week);
+  // Май растет ступенями. Кто именно сильнее, решает свой поток: набор дел от этого не меняется.
+  const share = MAY_SHARE[s.week - 9] ?? 0;
   const out: Arrival[] = [];
   for (let i = 0; i < count; i++) {
     const theme = pick(rng, themes);
     const code = pick(rng, KINDS_BY_THEME[theme]);
     const urgent = rng() < month.urgent;
     const envelope = rng() < month.envelope;
-    out.push({ code, power: KINDS[code].power + month.power, sticker: urgent ? 'urgent' : envelope ? 'envelope' : null });
+    const strong = share > 0 && stream(s.seed, STREAM.strong, s.week, day * 10 + i)() < share;
+    out.push({ code, power: KINDS[code].power + (strong ? 1 : 0), sticker: urgent ? 'urgent' : envelope ? 'envelope' : null });
   }
   return out;
 }
@@ -375,39 +378,45 @@ function night(s: State, log: Log): void {
 let known: ((key: string) => boolean) | null = null;
 export const imagineOnly = (filter: ((key: string) => boolean) | null): void => { known = filter; };
 
-/** Первая пара по порядку в клетке, которая есть в таблице встреч. */
-function meetOnce(s: State, day: number, log: Log): boolean {
-  const cell = s.cells[day]!;
+/** Первая пара по порядку в клетке, которая есть в таблице встреч. По ней же считает знаки links.ts. */
+export function firstPair(cell: readonly Problem[]): { key: string; outcome: MeetingOutcome; first: Problem; second: Problem } | null {
   for (let i = 0; i < cell.length; i++) {
     for (let j = i + 1; j < cell.length; j++) {
-      const m = findMeeting(cell[i]!.code, cell[j]!.code);
+      const a = cell[i]!, b = cell[j]!, m = findMeeting(a.code, b.code);
       if (!m || (known && !known(m.key))) continue;
-      const [first, second] = cell[i]!.code === m.first ? [cell[i]!, cell[j]!] : [cell[j]!, cell[i]!];
-      const isNew = !s.journal.includes(m.key);
-      if (isNew) s.journal = [...s.journal, m.key];
-      s.stats.meetings++;
-      const side = (p: Problem) => ({ id: p.id, code: p.code, power: p.power, parts: p.parts });
-      log?.push({ t: 'meet', day, key: m.key, outcome: m.outcome, first: side(first), second: side(second), isNew });
-      const from = first.power;
-      if (m.outcome === 'C' || m.outcome === 'G') {
-        s.cells[day] = cell.filter((p) => p !== first && p !== second);
-        if (m.outcome === 'G') setCoupons(s, s.coupons + GIFT_COUPONS, 'gift', log);
-        if (FRIDGES[s.fridge].warm) addSpoons(s, 1, 'warm', log);
-      } else {
-        s.cells[day] = cell.filter((p) => p !== second);
-        if (m.outcome === 'E') {
-          first.power += 1;
-          log?.push({ t: 'fed', ...who(first, day), from, to: first.power });
-        } else {
-          first.power += second.power + 1;
-          first.parts = [...first.parts, ...second.parts];
-          log?.push({ t: 'merge', ...who(first, day), from, to: first.power, parts: first.parts });
-        }
-      }
-      return true;
+      return { key: m.key, outcome: m.outcome, first: a.code === m.first ? a : b, second: a.code === m.first ? b : a };
     }
   }
-  return false;
+  return null;
+}
+
+function meetOnce(s: State, day: number, log: Log): boolean {
+  const cell = s.cells[day]!;
+  const m = firstPair(cell);
+  if (!m) return false;
+  const { first, second } = m;
+  const isNew = !s.journal.includes(m.key);
+  if (isNew) s.journal = [...s.journal, m.key];
+  s.stats.meetings++;
+  const side = (p: Problem) => ({ id: p.id, code: p.code, power: p.power, parts: p.parts });
+  log?.push({ t: 'meet', day, key: m.key, outcome: m.outcome, first: side(first), second: side(second), isNew });
+  const from = first.power;
+  if (m.outcome === 'C' || m.outcome === 'G') {
+    s.cells[day] = cell.filter((p) => p !== first && p !== second);
+    if (m.outcome === 'G') setCoupons(s, s.coupons + GIFT_COUPONS, 'gift', log);
+    if (FRIDGES[s.fridge].warm) addSpoons(s, 1, 'warm', log);
+  } else {
+    s.cells[day] = cell.filter((p) => p !== second);
+    if (m.outcome === 'E') {
+      first.power += 1;
+      log?.push({ t: 'fed', ...who(first, day), from, to: first.power });
+    } else {
+      first.power += second.power + 1;
+      first.parts = [...first.parts, ...second.parts];
+      log?.push({ t: 'merge', ...who(first, day), from, to: first.power, parts: first.parts });
+    }
+  }
+  return true;
 }
 
 // ---------- воскресенье ----------

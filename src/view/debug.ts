@@ -53,6 +53,8 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     get lesson() { return flow()?.tutor.look() ?? null; },
     get meeting(): string { return door()?.meeting ?? ''; },
     get outlook() { return door()?.outlook ?? null; },
+    /** Знаки знакомства и линии на дверце. */
+    get links() { return door()?.links.look() ?? null; },
     /** Последний отказ с причиной. */
     get refusal(): string { return door()?.refusal ?? ''; },
     texts: drawnTexts, loudness, get shaking(): number { return shaking(); }, get rush(): boolean { return clock.rush; },

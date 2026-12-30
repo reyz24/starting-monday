@@ -53,7 +53,7 @@ export const en: Texts = {
   newMonth: [
     'March. Just chores.',
     'April. URGENT ones move to tomorrow only.',
-    'May. Stronger chores, some in envelopes.',
+    'May. Chores keep getting stronger, some in envelopes.',
   ],
   unlocked: (name) => `New fridge: ${name}`,
   notes: {

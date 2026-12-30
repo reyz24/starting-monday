@@ -9,7 +9,7 @@ export const THEMES: Record<Theme, { ru: string; en: string; color: string }> = 
   work: { ru: 'Работа', en: 'Work', color: '#FF4B4B' },
   neigh: { ru: 'Соседи', en: 'Neighbors', color: '#FFC22E' },
   phone: { ru: 'Телефон', en: 'Phone', color: '#2F8BFF' },
-  dacha: { ru: 'Дача', en: 'Summer house', color: '#8FD63A' },
+  dacha: { ru: 'Дача', en: 'Garden', color: '#8FD63A' },
 };
 export const THEME_LIST = Object.keys(THEMES) as Theme[];
 
@@ -196,13 +196,15 @@ export const REROLL_PRICE = 1;
 export const CALM = { nerves: 16, rate: 0.88 };
 
 /** Среднее число новых дел в день по неделям 1–12. */
-export const ARRIVALS = [1.6, 1.8, 2.0, 2.2, 2.3, 2.4, 2.6, 2.7, 2.7, 2.8, 2.9, 3.0];
+export const ARRIVALS = [1.6, 1.8, 2.0, 2.2, 2.3, 2.4, 2.6, 2.7, 2.7, 2.8, 3.0, 3.2];
+/** Какая доля дел мая сильнее на единицу, недели 9–12. */
+export const MAY_SHARE = [0.5, 0.75, 1, 1];
 
-/** Что меняется по месяцам: доля «СРОЧНО», доля «КОНВЕРТА» среди остальных, прибавка к силе. */
+/** Что меняется по месяцам: доля «СРОЧНО» и доля «КОНВЕРТА» среди остальных. */
 export const MONTHS = [
-  { urgent: 0, envelope: 0, power: 0 },
-  { urgent: 0.2, envelope: 0, power: 0 },
-  { urgent: 0.25, envelope: 0.15, power: 1 },
+  { urgent: 0, envelope: 0 },
+  { urgent: 0.2, envelope: 0 },
+  { urgent: 0.25, envelope: 0.15 },
 ];
 export const monthOf = (week: number): number => Math.min(2, Math.floor((week - 1) / 4));
 /** Три темы месяца: соседние месяцы делят одну. */

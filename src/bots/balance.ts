@@ -12,13 +12,13 @@ const ROWS: Row[] = [
   { name: 'Все сейчас', jobs: { style: 'now', fridge: 'yours' }, count: n(2000), model: '0', min: 0, max: 1 },
   { name: 'Все потом', jobs: { style: 'later', fridge: 'yours' }, count: n(2000), model: '0,6', min: 0, max: 3 },
   { name: 'Новичок', jobs: { style: 'novice', fridge: 'yours' }, count: n(2000), model: '1,1', min: 0, max: 5 },
-  { name: 'Видит рост', jobs: { style: 'growth', fridge: 'yours' }, count: n(2000), model: '12,7', min: 8, max: 18 },
+  { name: 'Видит рост', jobs: { style: 'growth', fridge: 'yours' }, count: n(2000), model: '12,7', min: 15, max: 30 },
   { name: 'Расчет', jobs: { style: 'calc', fridge: 'yours' }, count: n(200), model: '90,5', min: 82, max: 96 },
   { name: 'Ученик, 1-й заход', jobs: learner, count: n(60), pick: 0, model: '35', min: 20, max: 50 },
   { name: 'Ученик, 6-й заход', jobs: learner, count: n(60), pick: 5, model: '87', min: 75, max: 95 },
   { name: 'Расчет, холодильник Студента', jobs: { style: 'calc', fridge: 'student' }, count: n(120), model: '–', min: 80, max: 97 },
   { name: 'Расчет, Бабушкин холодильник', jobs: { style: 'calc', fridge: 'granny' }, count: n(120), model: '–', min: 80, max: 97 },
-  { name: 'Новичок, спокойный режим', jobs: { style: 'novice', fridge: 'yours', calm: true }, count: n(2000), model: '–', min: 18, max: 32 },
+  { name: 'Новичок, спокойный режим', jobs: { style: 'novice', fridge: 'yours', calm: true }, count: n(2000), model: '–', min: 35, max: 55 },
 ];
 
 const ru = (x: number): string => x.toFixed(1).replace('.', ',');
