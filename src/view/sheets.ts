@@ -67,7 +67,8 @@ export class Sheet extends Scene {
     this.zone({ z: this.z, hit: () => true, cursor: 'default' });
     this.at(T.menu.close, w / 2 - 100, -h / 2 + 50, 150, 48, GREY, () => this.close(), 20);
     sfx.play('magnet', 2);
-    void tween(260, (k) => { veil.alpha = 0.5 * k; this.page.y = 460 + 700 * (1 - k); this.page.rotation = 0.05 * (1 - k); }, ease.out);
+    // Лист могут закрыть раньше, чем он доехал.
+    void tween(260, (k) => { if (this.dead) return; veil.alpha = 0.5 * k; this.page.y = 460 + 700 * (1 - k); this.page.rotation = 0.05 * (1 - k); }, ease.out);
   }
   /** Кнопка в координатах листа. */
   at(text: string, x: number, y: number, w: number, h: number, color: string, f: () => void, size = 24) {

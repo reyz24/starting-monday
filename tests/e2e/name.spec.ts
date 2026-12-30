@@ -44,6 +44,22 @@ test('журнал: сорок портретов, у Мамы шесть стр
   expect(errors).toEqual([]);
 });
 
+test('лист закрыли, пока он выезжал: игра идет дальше', async ({ page }) => {
+  const errors = await open(page, day(2, { 2: [prob('gym', 3)] }));
+  await page.evaluate(() => { window.__sm.speed = 0.02; });
+  await clickAt(page, 1026, 852);
+  await page.waitForTimeout(150);
+  await clickAt(page, 1010, 150);
+  await page.evaluate(() => { window.__sm.speed = 1; });
+  const before = await page.evaluate(() => window.__sm.frames);
+  await page.waitForFunction((n) => window.__sm.frames > n + 5, before);
+  expect(errors).toEqual([]);
+  // Дверца слушается.
+  const c = await page.evaluate(() => window.__sm.card(window.__sm.state.cells[2]![0]!.id)!);
+  await page.mouse.click(c.x, c.y);
+  await expect.poll(async () => (await state(page)).spoons).toBe(19);
+});
+
 test('без журнала выбрана Мама', async ({ page }) => {
   await open(page, day(2, { 2: [prob('gym', 3)] }));
   await clickAt(page, 1026, 852);
@@ -93,7 +109,8 @@ test('?from=may: памятка, май, неделя 9; настоящий за
   await page.goto('/?debug=1&from=may');
   await page.waitForFunction(() => window.__sm?.lesson?.key === 'card', null, { timeout: 30_000 * LONG });
   expect((await lesson(page))!.text).toContain('Сразу в май? Смело. Вот памятка');
-  await page.waitForTimeout(600);
+  // Карточка принимает нажатие через 0,35 игровой секунды: без видеокарты это заметно дольше, чем по часам.
+  await page.waitForFunction(() => window.__sm.lesson!.age > 0.5, null, { timeout: 30_000 * LONG });
   await clickAt(page, 800, 784);
   await page.waitForFunction(() => window.__sm.scene === 'day', null, { timeout: 30_000 * LONG });
   const s = await state(page);

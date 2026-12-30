@@ -80,7 +80,7 @@ export class Title extends Scene {
       s.position.set(5, 12); s.alpha = 0.32;
       this.wall.addChild(root);
       this.people.push({ a, root, s, k });
-      void tween(260, (t) => { if (!root.destroyed) root.scale.set(k * (1.5 - 0.5 * t)); root.alpha = Math.min(1, t * 2); }, ease.in).then(() => { if (!root.destroyed) { a.squish(0.7); sfx.play('magnet', form * 3); } });
+      void tween(260, (t) => { if (root.destroyed) return; root.scale.set(k * (1.5 - 0.5 * t)); root.alpha = Math.min(1, t * 2); }, ease.in).then(() => { if (!root.destroyed) { a.squish(0.7); sfx.play('magnet', form * 3); } });
       this.zone({
         z: 5, cursor: 'pointer',
         hit: (px, py) => Math.abs(px - x) < 90 * k && Math.abs(py - y) < 110 * k,
