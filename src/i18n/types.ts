@@ -26,7 +26,7 @@ export interface Texts {
   menu: Record<'start' | 'resume' | 'fridges' | 'journal' | 'gallery' | 'settings' | 'broken' | 'close' | 'restartAsk' | 'yes' | 'no' | 'quit' | 'soundOff' | 'soundOn', string> & { runs: Num };
   fridges: Record<FridgeCode, { name: string; text: string; lock: string }>;
   settings: Record<'sound' | 'music' | 'still' | 'lang' | 'calm' | 'calmText' | 'reset' | 'resetAsk' | 'on' | 'off', string>;
-  journal: { title: string; count: Num; unknown: string };
+  journal: { count: Num };
   gallery: { title: string; empty: string; week: Num; power: Num };
   photo: { save: string; next: string; caption: string };
   end: Record<'weeks' | 'best' | 'none' | 'meetings' | 'postponed' | 'pairs' | 'fresh' | 'card' | 'cardText' | 'of', string> & { retry(month: string): string };

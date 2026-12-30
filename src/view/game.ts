@@ -1,13 +1,16 @@
 // Заход и то, что живет между заходами. Экран спрашивает и выполняет действия только здесь.
 import { FIRST_LESSONS } from '../core/firstWeek.ts';
+import { mayRun } from '../core/may.ts';
 import { apply, isMonthStart, newRun, retryMonth } from '../core/rules.ts';
 import {
-  META_KEY, RUN_KEY, decodeMeta, decodeRun, encodeMeta, encodeRun, newMeta, safeStore, type Meta,
+  META_KEY, RUN_KEY, decodeMeta, decodeRun, encodeMeta, encodeRun, newMeta, safeStore, type Meta, type Store,
 } from '../core/save.ts';
 import type { Action, FridgeCode, GameEvent, Result, State } from '../core/types.ts';
 
 export type { Meta } from '../core/save.ts';
-const store = safeStore(() => window.localStorage);
+/** Последний месяц по ссылке: все в памяти вкладки, настоящее сохранение не читается и не меняется. */
+const MAY = new URLSearchParams(location.search).get('from') === 'may';
+const store: Store = MAY ? { getItem: () => null, setItem: () => {}, removeItem: () => {} } : safeStore(() => window.localStorage);
 const GALLERY_MAX = 60;
 
 export class Game {
@@ -21,7 +24,15 @@ export class Game {
   /** Холодильник, который только что открылся: экран покажет и забудет. */
   unlocked: FridgeCode | null = null;
 
+  readonly may = MAY;
+
   constructor() {
+    if (MAY) {
+      this.state = this.checkpoint = mayRun();
+      this.meta = { ...newMeta(), runs: 1, journal: this.state.journal.slice(), lessons: [...FIRST_LESSONS] };
+      this.hasRun = true;
+      return;
+    }
     this.meta = decodeMeta(store.getItem(META_KEY));
     const text = store.getItem(RUN_KEY);
     const saved = decodeRun(text);

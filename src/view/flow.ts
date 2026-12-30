@@ -6,7 +6,7 @@ import { atlasesFor, bakeNight, keepOnly, loadAtlas, loadRelief } from './assets
 import { sfx } from './audio.ts';
 import { BossScene } from './boss.ts';
 import type { Door } from './door.ts';
-import { popPill } from './marks.ts';
+import { pill, popPill } from './marks.ts';
 import { Night } from './night.ts';
 import { Shop } from './shop.ts';
 import { Tutor } from './tutor.ts';
@@ -64,14 +64,15 @@ export class Flow {
   private async dawn(): Promise<void> {
     const { door } = this, { game } = door;
     const first = game.teaching && door.state.day === 0;
-    const memo = door.state.scripted && door.state.week === 2 && door.state.day === 0 && !game.seen('card');
+    // По ссылке ?from=may обучения не видели: памятка и там.
+    const memo = (game.may || (door.state.scripted && door.state.week === 2)) && door.state.day === 0 && !game.seen('card');
     if (first || memo) {
       door.setNight(false);
       door.hud.set(door.state);
       // Пока открыта карточка, сцена стоит, и нажатия идут в нее, а не в ускорение.
       door.playing = false;
       door.mark = 'lesson';
-      if (memo) { await memoCard(door); game.see('card'); await this.prepare(); }
+      if (memo) { await memoCard(door, game.may ? L.card.titleMay : L.card.title); game.see('card'); await this.prepare(); }
       if (first && !game.seen('goal')) { if (await goalCard(door) === 'skip') this.tutor.skip(); else game.see('goal'); }
       if (first && game.teaching) await this.tutor.passed('spoons');
     }
@@ -136,7 +137,8 @@ export class Flow {
     void door.cal.go(0, true);
     door.sync(true);
     const month = events.find((e) => e.t === 'month');
-    if (month?.t === 'month') await this.month(month.month);
+    const more = events.find((e) => e.t === 'nerves' && e.why === 'month');
+    if (month?.t === 'month') await this.month(month.month, more?.t === 'nerves' ? more.to - more.from : 0);
     await this.prepare();
     await this.dawn();
   }
@@ -149,8 +151,8 @@ export class Flow {
     void loadRelief(themes).then(() => bakeNight(themes));
   }
 
-  /** Новый месяц: крупная бумажка с тем, что изменилось. */
-  private async month(m: number): Promise<void> {
+  /** Новый месяц: крупная бумажка с тем, что изменилось, под ней – сколько нервов прибавилось. */
+  private async month(m: number, nerves: number): Promise<void> {
     const { door } = this;
     door.playing = true;
     const c = new Container(); c.position.set(800, 450);
@@ -160,10 +162,11 @@ export class Flow {
     const b = sprite(textTexture(rest.join('. '), { size: 40, color: '#3a2b52', font: 'Caveat', wrap: 780, fit: 90 })); b.y = 62;
     c.addChild(a, b);
     if (door.game.unlocked) { const u = sprite(textTexture(T.unlocked(T.fridges[door.game.unlocked].name), { size: 24, color: '#9B5CF6' })); u.y = 106; c.addChild(u); door.game.unlocked = null; }
+    if (nerves > 0) { const p = pill(fill(L.captions.month, { n: nerves }), 'good'); p.y = 152; c.addChild(p); }
     door.over.addChild(c);
     sfx.play('magnet', 12);
     await tween(320, (k) => { c.scale.set(k); c.rotation = -0.2 * (1 - k) - 0.02; }, ease.back);
-    await wait(2300);
+    await wait(4200);
     await tween(220, (k) => { c.alpha = 1 - k; c.y = 450 - 60 * k; });
     c.destroy({ children: true });
     clock.boost = 1;
@@ -176,6 +179,8 @@ export class Flow {
     sfx.setMood('day');
     const scene = this.open(new EndScene(door));
     const choice = await scene.play();
+    // Заход по ссылке ?from=may живет в памяти вкладки: новый начинается уже на обычном адресе.
+    if (choice === 'quit' || (choice === 'fresh' && door.game.may)) { door.onQuit(); return; }
     if (choice === 'retry') door.game.retry(); else door.game.start();
     await Promise.all(atlasesFor(door.state).map(loadAtlas));
     this.shut(before);

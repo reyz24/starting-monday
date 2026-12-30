@@ -9,10 +9,10 @@ import { loadAtlas, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import type { Door } from './door.ts';
 import { clock, ease, onFrame, rand, tween, wait } from './juice.ts';
-import { BLUE, RED, Scene } from './scene.ts';
+import { BLUE, GREY, RED, Scene } from './scene.ts';
 import { chromeText, label, plate, sprite, textTexture } from './text.ts';
 
-export type Choice = 'retry' | 'fresh';
+export type Choice = 'retry' | 'fresh' | 'quit';
 
 export class EndScene extends Scene {
   private readonly door: Door;
@@ -58,6 +58,7 @@ export class EndScene extends Scene {
       const under = (text: string, at: number): void => { const t = label(text, { size: 21, color: '#ffffff', weight: 800 }); t.position.set(at, cy + 54); this.root.addChild(t); };
       if (!won) { this.button(T.end.retry(month), cx - 170, cy, 316, 64, BLUE, 95, () => resolve('retry')); under(L.lost.retry, cx - 170); under(L.lost.fresh, cx + 170); }
       this.button(T.end.fresh, won ? cx : cx + 170, cy, won ? 420 : 316, 64, RED, 95, () => resolve('fresh'));
+      this.button(T.menu.quit, cx, cy + (won ? 76 : 104), 260, 52, GREY, 95, () => resolve('quit'));
     });
   }
 

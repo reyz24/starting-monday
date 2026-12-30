@@ -59,10 +59,18 @@ const host: Host = {
     if (title) showTitle();
     else door?.relabel();
   },
-  toTitle: showTitle,
+  toTitle: home,
   themes: () => (title ? TITLE_THEMES : atlasesFor(game.state)),
-  relearn: () => { game.relearn(); void play(false); },
+  relearn: () => { if (game.may) return home(); game.relearn(); void play(false); },
 };
+
+/** «На главную». Из показа мая – на обычный адрес: там настоящее сохранение. */
+function home(): void {
+  if (!game.may) return showTitle();
+  const url = new URL(location.href);
+  url.searchParams.delete('from');
+  location.assign(url);
+}
 
 function leave(): void {
   flow?.stop();
@@ -95,6 +103,7 @@ async function play(fresh: boolean): Promise<void> {
   const d = door;
   d.onMenu = () => { if (!d.playing) menuSheet(host); };
   d.onHelp = () => helpSheet(host);
+  d.onQuit = home;
   flow = new Flow(door);
   void flow.enter();
   // Рельеф первым, потом в фоне скачивается все остальное.
@@ -127,5 +136,5 @@ stage.app.ticker.add((t) => {
   applyShake(stage.root, -stage.view.x * stage.view.scale, -stage.view.y * stage.view.scale);
 });
 installDebug(stage, game, () => door, input, () => flow);
-if (debugOn && game.hasRun && new URLSearchParams(location.search).has('go')) void play(false);
+if (game.may || (debugOn && game.hasRun && new URLSearchParams(location.search).has('go'))) void play(false);
 else showTitle();

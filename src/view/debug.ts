@@ -12,6 +12,7 @@ import { Container, Graphics } from 'pixi.js';
 import { KIND_LIST, THEME_LIST } from '../core/content.ts';
 import { Actor } from './actor.ts';
 import { loadAtlas } from './assets.ts';
+import { openJournal } from './sheets.ts';
 import { drawnTexts, label } from './text.ts';
 
 export const debugOn = new URLSearchParams(location.search).get('debug') === '1';
@@ -55,6 +56,8 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     get outlook() { return door()?.outlook ?? null; },
     /** Знаки знакомства и линии на дверце. */
     get links() { return door()?.links.look() ?? null; },
+    /** Лист журнала на экране. */
+    get journal() { return openJournal(); },
     /** Последний отказ с причиной. */
     get refusal(): string { return door()?.refusal ?? ''; },
     texts: drawnTexts, loudness, get shaking(): number { return shaking(); }, get rush(): boolean { return clock.rush; },

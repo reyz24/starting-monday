@@ -8,6 +8,7 @@ import { loadAtlas, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import type { Door } from './door.ts';
 import { AMBIENT, clock, ease, onFrame, tween } from './juice.ts';
+import { friendMark } from './links.ts';
 import { Dim, rich } from './marks.ts';
 import { GREEN, RED, Scene } from './scene.ts';
 import { label, sprite, textTexture } from './text.ts';
@@ -22,13 +23,13 @@ export function alive(parent: Container, code: KindCode, form: number, x: number
   a.update(0);
 }
 /** Без этих тем памятку не нарисовать. */
-export const MEMO_THEMES = ['health', 'work', 'family'];
+export const MEMO_THEMES = ['health', 'work', 'home'];
 
 const BLOCKS = [
   { color: 0xffe1de, cast: [['dentist', 2]], tags: ['plus1', 'plus2', 'double'] },
   { color: 0xdcf6e4, cast: [['urgent', 2]], tags: ['minus1', 'gone2'] },
   { color: 0xffefc2, cast: [['gym', 1]], tags: ['flat'] },
-  { color: 0xe9defd, cast: [['mom', 1], ['dentist', 1]], tags: [] },
+  { color: 0xe9defd, cast: [['leak', 1], ['plumber', 1]], tags: [] },
 ] as const;
 
 /** Четыре цветных блока: растет, уходит само, ждет, знакомы. Ноль – середина верхнего края. */
@@ -43,7 +44,12 @@ export function rules(parent: Container, top: number): void {
     const lines = sprite(textTexture(row.text, { size: 24, color: '#5a5676', weight: 800, align: 'left', wrap: 330, fit: 60, line: 1.16 })); lines.position.set(-100, 2);
     c.addChild(head, lines);
     let x = -100;
-    for (const text of b.tags.length ? b.tags.map((t) => L.natures[t][0]!) : ['?']) {
+    if (!b.tags.length) {
+      const mark = sprite(friendMark(false)); mark.position.set(-83, 60); mark.scale.set(0.64);
+      const like = label(L.card.like, { size: 23, color: '#7a4fc0', align: 'left', wrap: 320, fit: 30 }); like.position.set(-62, 60);
+      c.addChild(mark, like);
+    }
+    for (const text of b.tags.map((t) => L.natures[t][0]!)) {
       const t = rich(`[${text}]`, { font: '900 28px Nunito', size: 28, color: '#5b4a86', step: 1.3 }, 300);
       const w = t.texture.width - 16;
       t.position.set(x + w / 2 - 3, 60); x += w + 12;
@@ -120,12 +126,12 @@ export async function goalCard(door: Door): Promise<'ok' | 'skip'> {
 }
 
 /** Памятка: по кнопке улетает под синий магнит «?», и тот подпрыгивает. */
-export async function memoCard(door: Door): Promise<void> {
+export async function memoCard(door: Door, title: string): Promise<void> {
   await Promise.all(MEMO_THEMES.map(loadAtlas));
   const m = new Modal(door, 1180, 660, 430);
   const voice = fill(L.card.voice, { n: door.state.spoons });
-  open = { key: 'card', words: [L.card.title, ...L.card.rows.flatMap((r) => [r.head, r.text]), voice].join(' '), since: clock.now };
-  m.title(L.card.title, -272);
+  open = { key: 'card', words: [title, ...L.card.rows.flatMap((r) => [r.head, r.text]), voice].join(' '), since: clock.now };
+  m.title(title, -272);
   rules(m.page, -218);
   m.voice(voice, 262);
   m.push(L.card.button, 784);

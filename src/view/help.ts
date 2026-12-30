@@ -1,18 +1,17 @@
 // Лист «Как играть»: памятка, что где, бирки, босс и встречи.
 import { Container, Graphics } from 'pixi.js';
-import { THEME_LIST } from '../core/content.ts';
 import { newRun } from '../core/rules.ts';
 import type { KindCode, Problem, State } from '../core/types.ts';
 import { L, fill } from '../i18n/index.ts';
 import type { Stage } from './app.ts';
-import { isLoaded, keepOnly, loadAtlas, ui } from './assets.ts';
-import { rules } from './cards.ts';
+import { loadAtlas, ui } from './assets.ts';
+import { MEMO_THEMES, rules } from './cards.ts';
 import { Door } from './door.ts';
 import type { Game } from './game.ts';
 import type { Input } from './input.ts';
 import { rich } from './marks.ts';
 import { BLUE, GREEN, GREY, RED } from './scene.ts';
-import { Sheet, confirm, portrait, type Host } from './sheets.ts';
+import { Sheet, borrowThemes, confirm, portrait, type Host } from './sheets.ts';
 import { button, label, magnetText, setLabel, sprite, textTexture } from './text.ts';
 
 const PURPLE = '#9B5CF6';
@@ -21,7 +20,7 @@ const left = (text: string, size: number, color: string, weight = 900, wrap = 0)
 export function helpSheet(host: Host, tab = 0): void {
   const s = new Sheet(host, L.help.title, 1420, 830);
   // Темы, которых на дверце не было, после закрытия освобождают память.
-  const had = THEME_LIST.filter(isLoaded);
+  const giveBack = borrowThemes(host);
   let body = new Container(), stop: () => void = () => {};
   s.page.addChild(body);
   const tabs = L.help.tabs.map((t, i) => s.at(t, (i - 1.5) * 342, -299, 326, 58, GREY, () => show(i), 25));
@@ -37,12 +36,7 @@ export function helpSheet(host: Host, tab = 0): void {
     const go = (): void => { s.close(); host.relearn(); };
     if (host.game.hasRun) confirm(host, L.help.againAsk, go); else go();
   }, 25);
-  s.onClose = () => {
-    stop();
-    const now = host.themes();
-    const extra = THEME_LIST.filter((t) => isLoaded(t) && !had.includes(t) && !now.includes(t));
-    if (extra.length) keepOnly(THEME_LIST.filter((t) => !extra.includes(t)));
-  };
+  s.onClose = () => { stop(); giveBack(); };
   show(tab);
 }
 
@@ -52,7 +46,7 @@ const PAGES: Page[] = [memo, map, tags, boss];
 // ---------- памятка ----------
 
 async function memo(c: Container, gone: () => boolean): Promise<() => void> {
-  await Promise.all(['health', 'work', 'family'].map(loadAtlas));
+  await Promise.all(MEMO_THEMES.map(loadAtlas));
   if (gone()) return () => {};
   for (const [x, color, text] of [[-292, GREEN, L.help.win], [292, RED, L.help.lose]] as const) {
     const t = label(text, { size: 28, color: '#ffffff', wrap: 530, fit: 40 }); t.position.set(x, -223);
@@ -152,12 +146,13 @@ async function boss(c: Container): Promise<() => void> {
   const minus = label(fill(m!, { n: 3 }), { size: 21, color: '#5a5676', weight: 800 }); minus.position.set(396, -66);
   const rule = sprite(textTexture(L.help.bossRule, { size: 23, color: '#3a3357', weight: 800, wrap: 1300, fit: 34 })); rule.y = -28;
   c.addChild(minus, rule, new Graphics().moveTo(-620, 12).lineTo(620, 12).stroke({ width: 3, color: 0xe9ddc4 }));
-  head(L.help.meetTitle, 54);
+  head(L.help.meetTitle, 42);
+  const how = rich(L.help.meetHow, { font: '800 22px Nunito', size: 22, color: '#3a3357', step: 1.2 }, 1300); how.y = 88; c.addChild(how);
   L.help.meet.forEach(([icon, text], i) => {
     const x = (i - 1.5) * 332;
-    c.addChild(new Graphics().roundRect(x - 156, 86, 312, 214, 18).fill([0xdcf6e4, 0xffefc2, 0xffe1de, 0xe9defd][i]!));
-    const p = ui(icon as 'door'); p.scale.set(p.scale.x * 1.75); p.position.set(x, 162);
-    const t = sprite(textTexture(text!, { size: 24, color: '#2f2147', wrap: 280, fit: 62 })); t.position.set(x, 258);
+    c.addChild(new Graphics().roundRect(x - 156, 124, 312, 176, 18).fill([0xdcf6e4, 0xffefc2, 0xffe1de, 0xe9defd][i]!));
+    const p = ui(icon as 'door'); p.scale.set(p.scale.x * 1.45); p.position.set(x, 186);
+    const t = sprite(textTexture(text!, { size: 24, color: '#2f2147', wrap: 290, fit: 62 })); t.position.set(x, 264);
     c.addChild(p, t);
   });
   return () => {};

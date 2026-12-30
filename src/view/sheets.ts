@@ -1,22 +1,21 @@
 // Листы под магнитом поверх дверцы: меню, холодильники, журнал, галерея, настройки.
-import { Container, Graphics } from 'pixi.js';
-import { FRIDGES, MEETING_LIST, THEME_LIST } from '../core/content.ts';
+import { ColorMatrixFilter, Container, Graphics } from 'pixi.js';
+import { FRIDGES, KINDS, KINDS_BY_THEME, MEETING_LIST, THEMES, THEME_LIST } from '../core/content.ts';
 import type { Photo } from '../core/save.ts';
 import type { FridgeCode, KindCode, Lang } from '../core/types.ts';
-import { L, T, lang } from '../i18n/index.ts';
+import { L, T, fill, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
-import { atlasOf, loadAtlas, ui } from './assets.ts';
+import { atlasOf, isLoaded, keepOnly, loadAtlas, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import type { Game } from './game.ts';
 import { helpSheet } from './help.ts';
 import { inRect, type Input, type Point } from './input.ts';
 import { ease, tween } from './juice.ts';
+import { friendMark, outcomeIcon } from './links.ts';
 import { photoCard, savePhoto } from './photo.ts';
 import { BLUE, GREEN, GREY, RED, Scene } from './scene.ts';
 import type { Stage } from './app.ts';
-import { cached, label, paint, plate, setLabel, sprite, textTexture } from './text.ts';
-
-export const ICON_OF = { C: 'door', G: 'gift', E: 'teeth', M: 'tapeRoll' } as const;
+import { cached, label, mix, paint, plate, sprite, textTexture } from './text.ts';
 
 export interface Host {
   stage: Stage;
@@ -90,7 +89,10 @@ export function confirm(host: Host, text: string, yes: () => void): void {
 }
 
 export function menuSheet(host: Host): void {
-  const s = new Sheet(host, T.title, 620, 720);
+  const s = new Sheet(host, '', 620, 720);
+  // Название – надпись, а не заголовок: те же буквы, что на начальном экране.
+  const name = label(T.title, { size: 41, color: '#2F8377', font: 'Pacifico', align: 'left' }); name.position.set(-260, -312);
+  s.page.addChild(name);
   const go = (f: (h: Host) => void) => (): void => { s.close(); f(host); };
   s.at(L.help.title, 0, -200, 380, 68, '#2EC4E6', go(helpSheet), 28);
   s.at(T.menu.journal, 0, -110, 380, 68, GREEN, go(journalSheet), 28);
@@ -101,41 +103,98 @@ export function menuSheet(host: Host): void {
 
 // ---------- журнал ----------
 
+/** Чужие темы, которые лист догрузил, после закрытия освобождают память. Вызывать до загрузки. */
+export function borrowThemes(host: Host): () => void {
+  const had = THEME_LIST.filter(isLoaded);
+  return () => {
+    const now = host.themes(), extra = THEME_LIST.filter((t) => isLoaded(t) && !had.includes(t) && !now.includes(t));
+    if (extra.length) keepOnly(THEME_LIST.filter((t) => !extra.includes(t)));
+  };
+}
+
+/** Один цвет вместо рисунка: пара не найдена, видно только силуэт. */
+function silhouette(c: Container, color: number): Container {
+  const f = new ColorMatrixFilter();
+  f.matrix = [0, 0, 0, 0, (color >> 16) / 255, 0, 0, 0, 0, ((color >> 8) & 255) / 255, 0, 0, 0, 0, (color & 255) / 255, 0, 0, 0, 1, 0];
+  f.resolution = 'inherit';
+  // Без WebGL фильтра нет, тогда рисунок хотя бы темнеет.
+  c.tint = color; c.filters = [f]; c.alpha = 0.9;
+  return c;
+}
+
+const VIOLET = '#7a4fc0';
+const friendsOf = (code: KindCode) => MEETING_LIST.filter((m) => m.first === code || m.second === code);
+/** Что показывает журнал: для тестов. */
+export interface JournalLook { cells: number; portraits: number; chosen: KindCode; rows: number; found: number }
+let journal: JournalLook | null = null;
+export const openJournal = (): JournalLook | null => journal;
+
+/** Слева сорок дел по темам, справа знакомые выбранного: найденные с шуткой, остальные силуэтом. */
 export function journalSheet(host: Host): void {
-  const s = new Sheet(host, T.journal.title, 1420, 830);
+  const s = new Sheet(host, L.journal.title, 1420, 830);
+  const giveBack = borrowThemes(host);
   const known = new Set(host.game.meta.journal);
+  const last = host.game.meta.journal.at(-1)?.split('+')[0] as KindCode | undefined;
   const count = label(T.journal.count(MEETING_LIST.filter((m) => known.has(m.key)).length), { size: 24, color: '#5b4a86', weight: 800, align: 'left' });
   count.position.set(-670, -365);
-  s.page.addChild(count);
-  const COLS = 10, CW = 134, CH = 78;
-  const line = sprite(textTexture('', { size: 34, color: '#3a2b52', font: 'Caveat' })); line.position.set(0, 376);
-  s.page.addChild(line);
-  const cell = sprite(plate(CW - 8, CH - 6, 10, '#ffffff', { shadow: 0.5 })).texture, dim = sprite(plate(CW - 8, CH - 6, 10, '#F1E8D3', { shadow: 0 })).texture;
-  const boxes = MEETING_LIST.map((m, i) => {
-    const c = new Container();
-    c.position.set((i % COLS - (COLS - 1) / 2) * CW, -278 + Math.floor(i / COLS) * CH);
-    const has = known.has(m.key);
-    const bg = sprite(cached(has ? 'jcell' : 'jdim', () => (has ? cell : dim)));
-    bg.anchor.set(0.5);
-    c.addChild(bg);
-    if (!has) { const q = label('?', { size: 30, color: '#D3C6A8', font: 'Rubik' }); c.addChild(q); }
-    s.page.addChild(c);
-    const say = (): void => {
-      setLabel(line, textTexture(has ? T.meetings[m.key]! : T.journal.unknown, { size: 34, color: has ? '#3a2b52' : '#b9af9c', font: 'Caveat', wrap: 1300, fit: 44 }));
-      if (has) c.scale.set(1.08);
-    };
-    s.zone({ z: s.z + 2, hit: inRect(800 + c.x - CW / 2, 460 + c.y - CH / 2, CW, CH), cursor: has ? 'pointer' : 'default', hover: (on) => { if (on) say(); else if (!c.destroyed) c.scale.set(1); }, tap: say });
-    return { c, m, has };
+  const frame = sprite(plate(98, 124, 14, '#FFEFB0', { shadow: 0, stroke: '#FFC22E', line: 5 }));
+  s.page.addChild(count, frame);
+  const look: JournalLook = journal = { cells: 0, portraits: 0, chosen: 'mom', rows: 0, found: 0 };
+  s.onClose = () => { journal = null; giveBack(); };
+
+  // Справа: кто это и с кем знаком.
+  const PX = 452, PY = 24, PW = 464, PH = 710, STEP = 78;
+  s.page.addChild(new Graphics().roundRect(PX - PW / 2, PY - PH / 2, PW, PH, 22).fill(0xf4edff));
+  let side = new Container();
+  s.page.addChild(side);
+  const choose = (code: KindCode, x: number, y: number): void => {
+    frame.position.set(x, y);
+    if (side.children.length && look.chosen === code) return;
+    side.destroy({ children: true });
+    const page = side = new Container();
+    s.page.addChild(page);
+    const all = friendsOf(code), friends = [...all.filter((m) => known.has(m.key)), ...all.filter((m) => !known.has(m.key))];
+    const found = all.filter((m) => known.has(m.key)).length;
+    Object.assign(look, { chosen: code, rows: friends.length, found });
+    const name = label(KINDS[code][lang].name, { size: 36, color: '#1E1B2E', align: 'left', wrap: 306, fit: 48 }); name.position.set(364, -268);
+    const sub = label(fill(L.journal.sub, { m: all.length, n: found }), { size: 22, color: VIOLET, weight: 800, align: 'left' }); sub.position.set(364, -230);
+    page.addChild(name, sub);
+    const later: [KindCode, () => void][] = [[code, () => page.addChild(portrait(code, 295, -249, 84, 108))]];
+    friends.forEach((m, i) => {
+      const y = -160 + i * STEP, other = m.first === code ? m.second : m.first, open = known.has(m.key);
+      page.addChild(new Graphics().roundRect(PX - 218, y - 35, 436, 70, 14).fill(open ? 0xffffff : 0xe9defa));
+      const mark = sprite(friendMark(open)); mark.position.set(324, y); mark.scale.set(0.82); page.addChild(mark);
+      if (open) { const icon = outcomeIcon(m.outcome, 22); icon.position.set(324, y); page.addChild(icon); }
+      const text = open
+        ? sprite(textTexture(T.meetings[m.key]!, { size: 23, color: '#3a2b52', font: 'Caveat', align: 'left', wrap: 308, fit: 56, line: 0.98 }))
+        : label(L.journal.unknown, { size: 22, color: '#9c86c8', align: 'left' });
+      text.position.set(355, y); page.addChild(text);
+      later.push([other, () => { const p = portrait(other, 270, y, 58, 58); page.addChild(open ? p : silhouette(p, 0x6b4da8)); }]);
+    });
+    if (found < all.length) { const hint = label(L.journal.hint, { size: 28, color: VIOLET, font: 'Caveat', wrap: 430, fit: 34 }); hint.position.set(PX, 347); page.addChild(hint); }
+    for (const [who, draw] of later) void loadAtlas(atlasOf(`${who}-1`)).then(() => { if (!s.dead && !page.destroyed) draw(); }).catch(() => {});
+  };
+
+  // Слева: восемь тем столбцами.
+  const first = last && last in KINDS ? last : 'mom';
+  // Лист открылся под курсором: наведение считается, только когда мышь сдвинули.
+  const from = { ...host.input.pointer }, moved = (): boolean => Math.hypot(host.input.pointer.x - from.x, host.input.pointer.y - from.y) > 8;
+  THEME_LIST.forEach((t, i) => {
+    const x = -620 + i * 100;
+    const head = label(THEMES[t][lang], { size: 20, color: mix(THEMES[t].color, '#3a2b52', 0.38), wrap: 85, fit: 26 }); head.position.set(x, -314);
+    s.page.addChild(head);
+    KINDS_BY_THEME[t].forEach((code, n) => {
+      const y = -228 + n * 128, all = friendsOf(code), got = all.filter((m) => known.has(m.key)).length;
+      const sum = label(`${got}/${all.length}`, { size: 19, color: got === all.length ? '#1E9E52' : got ? '#5b4a86' : '#b9af9c' }); sum.position.set(x, y + 44);
+      s.page.addChild(sum);
+      look.cells++;
+      const pick = (): void => choose(code, x, y);
+      s.zone({ z: s.z + 2, hit: inRect(800 + x - 50, 460 + y - 64, 100, 128), cursor: 'pointer', hover: (on) => { if (on && moved()) pick(); }, tap: pick });
+      if (code === first) pick();
+      // Портреты появляются, когда загрузится их тема.
+      void loadAtlas(t).then(() => { if (s.dead) return; s.page.addChild(portrait(code, x, y - 16, 82, 86)); look.portraits++; }).catch(() => {});
+    });
   });
-  // Портреты появляются, когда загрузятся их темы.
-  void (async () => {
-    for (const t of THEME_LIST) {
-      try { await loadAtlas(t); } catch { continue; }
-      if (s.dead) return;
-      for (const { c, m, has } of boxes) if (has) [m.first, m.second].forEach((code, k) => { if (atlasOf(`${code}-1`) === t) c.addChildAt(portrait(code, k ? 30 : -34, 0, 52, 50), 1); });
-      for (const { c, m, has } of boxes) if (has && !c.children.some((x) => x.label === 'icon')) { const i = ui(ICON_OF[m.outcome]); i.scale.set(i.scale.x * 0.5); i.position.set(-2, 22); i.label = 'icon'; c.addChild(i); }
-    }
-  })();
 }
 
 /** Неподвижный портрет первой формы. */

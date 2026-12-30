@@ -49,7 +49,8 @@ export class Title extends Scene {
       this.button(T.menu.resume, 800, 500, 440, 104, RED, 10, begin(false), 44);
       this.button(T.menu.start, 800, 610, 300, 66, BLUE, 10, () => confirm(host, T.menu.restartAsk, begin(true)), 28);
     } else this.button(T.menu.start, 800, 520, 440, 120, RED, 10, begin(true), 54);
-    if (game.broken) { const b = label(T.menu.broken, { size: 26, color: '#0d4a43', font: 'Caveat' }); b.position.set(800, 412); this.root.addChild(b); }
+    // О чем игра – сразу под названием; если сохранение испорчено, здесь про него.
+    const lead = label(game.broken ? T.menu.broken : L.title.lead, { size: game.broken ? 26 : 36, color: '#0D4A43', font: 'Caveat' }); lead.position.set(800, 412); this.root.addChild(lead);
 
     const y = 702;
     const items: [string, string, () => void][] = [

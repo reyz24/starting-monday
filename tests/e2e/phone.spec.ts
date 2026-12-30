@@ -43,3 +43,21 @@ test('еду можно бросить в дело, кофе работает в
   const s = await state(page);
   expect([s.nerves, s.coupons]).toEqual([6, 2]);
 });
+
+test('на телефоне 844×390 журнал открывается и выбирается пальцем', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const errors = await open(page, day(2, { 2: [prob('leak', 2)], 4: [prob('plumber', 2)] }), { journal: ['leak+plumber'] });
+  const tap = async (x: number, y: number): Promise<void> => { const p = await page.evaluate(([a, b]) => window.__sm.at(a!, b!), [x, y]); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(400); };
+  // Знак в маленьком окне не мельче 16 точек поперек.
+  await expect.poll(async () => { const { marks } = await page.evaluate(() => window.__sm.links!); return marks.length === 2 && marks.every((m) => (m.r * 2 * 390) / 900 >= 15); }).toBe(true);
+  await tap(1026, 852);
+  await tap(800, 350);
+  await expect.poll(() => page.evaluate(() => window.__sm.journal?.portraits), { timeout: 20_000 * LONG }).toBe(40);
+  expect(await page.evaluate(() => window.__sm.journal!.chosen)).toBe('leak');
+  await tap(480, 232);
+  expect(await page.evaluate(() => window.__sm.journal!.chosen)).toBe('mom');
+  await page.screenshot({ path: 'test-shots/phone-journal.png' });
+  expect(errors).toEqual([]);
+  await context.close();
+});

@@ -39,7 +39,7 @@ export const en: Texts = {
     sound: 'Sounds', music: 'Background', still: 'Less motion', lang: 'Language', calm: 'Calm mode', calmText: '16 nerves and fewer chores, from the next run',
     reset: 'Reset progress', resetAsk: 'Journal, gallery and fridges will be gone. Sure?', on: 'on', off: 'off',
   },
-  journal: { title: 'Meeting journal', count: (n) => `${n} of 76 found`, unknown: 'haven’t met yet' },
+  journal: { count: (n) => `${n} of 76 found` },
   gallery: { title: 'Boss gallery', empty: 'Photos of beaten bosses will hang here.', week: (n) => `week ${n}`, power: (n) => `power ${n}` },
   photo: { save: 'Save photo', next: 'Next', caption: 'Hand-made. Put off. Taken down.' },
   end: {

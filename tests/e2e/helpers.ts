@@ -14,7 +14,7 @@ export interface Look {
 /** Знаки знакомства на дверце, в координатах поля. */
 export interface Marks { marks: { id: number; x: number; y: number; r: number; alpha: number; outcome: string | null }[]; links: { a: number; b: number; key: string; outcome: string | null; tonight: boolean }[] }
 export interface Sm {
-  links: Marks | null;
+  links: Marks | null; journal: { cells: number; portraits: number; chosen: KindCode; rows: number; found: number } | null;
   lesson: Look | null; refusal: string; meeting: string; outlook: { tape: string; verdict: string; scared: number }; texts(): string[];
   state: State; meta: Meta; speed: number; frames: number; clock: { now: number }; idle: boolean; playing: boolean; dragging: boolean; still: boolean;
   card(id: number): CardInfo | null; load(s: State): void; day(d: number): { x: number; y: number }; at(x: number, y: number): { x: number; y: number }; cards: number[]; scene: string;
