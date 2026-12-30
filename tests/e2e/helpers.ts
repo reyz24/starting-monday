@@ -46,8 +46,8 @@ export function watch(page: Page): string[] {
   return list;
 }
 
-/** Открывает игру с заданным состоянием; meta – журнал, настройки. */
-export async function open(page: Page, state: State | null, meta: Partial<Meta> = {}, query = ''): Promise<string[]> {
+/** Открывает игру с заданным состоянием; meta – журнал, настройки, checkpoint – начало месяца для повтора. */
+export async function open(page: Page, state: State | null, meta: Partial<Meta> = {}, query = '', checkpoint: State | null = state): Promise<string[]> {
   const list = watch(page);
   // Обучение пройдено: ни уроков, ни подсказок по случаю в чужих проверках.
   const m = { ...newMeta(), runs: 1, lessons: ALL_LESSONS, ...meta, settings: { ...newMeta().settings, lang: 'ru' as const, ...meta.settings } };
@@ -56,7 +56,7 @@ export async function open(page: Page, state: State | null, meta: Partial<Meta> 
     sessionStorage.setItem('ready', '1');
     if (r) localStorage.setItem(rk!, r);
     if (mt) localStorage.setItem(mk!, mt);
-  }, [RUN_KEY, state ? encodeRun({ state, checkpoint: state }) : '', META_KEY, encodeMeta(m)] as const);
+  }, [RUN_KEY, state ? encodeRun({ state, checkpoint: checkpoint ?? state }) : '', META_KEY, encodeMeta(m)] as const);
   await page.goto(`/?debug=1&go=1${query}`);
   await ready(page);
   return list;

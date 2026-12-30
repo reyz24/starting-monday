@@ -21,6 +21,8 @@ export class Flow {
   private readonly scenes = new Set<Scene>();
   private readonly night: Night;
   readonly tutor: Tutor;
+  /** Месяц начат заново: утром ярлык говорит о прибавке вместо «новая неделя». */
+  private wind = false;
   constructor(door: Door) {
     this.door = door;
     this.night = new Night(door);
@@ -94,7 +96,8 @@ export class Flow {
     const early = events.filter((e) => e.t === 'done');
     if (!early.length) door.playing = false;
     door.say('morning', true);
-    if (door.state.day === 0 && door.state.week > 1) popPill(door.signs, fill(L.captions.monday, { n: door.state.spoons }), 'good', 237, 712, 2200);
+    if (this.wind) { this.wind = false; popPill(door.signs, fill(L.captions.wind, { n: door.state.boost ?? 0 }), 'good', 237, 712, 2500); }
+    else if (door.state.day === 0 && door.state.week > 1) popPill(door.signs, fill(L.captions.monday, { n: door.state.spoons }), 'good', 237, 712, 2200);
     await door.arrive(events);
     if (early.length) {
       door.hud.bump('twomin');
@@ -181,7 +184,8 @@ export class Flow {
     const choice = await scene.play();
     // Заход по ссылке ?from=may живет в памяти вкладки: новый начинается уже на обычном адресе.
     if (choice === 'quit' || (choice === 'fresh' && door.game.may)) { door.onQuit(); return; }
-    if (choice === 'retry') door.game.retry(); else door.game.start();
+    this.wind = choice === 'retry';
+    if (this.wind) door.game.retry(); else door.game.start();
     await Promise.all(atlasesFor(door.state).map(loadAtlas));
     this.shut(before);
     this.shut(scene);

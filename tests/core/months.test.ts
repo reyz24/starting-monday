@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRIDGES, themesOf } from '../../src/core/content.ts';
 import { apply, arrivalsFor, isMonthStart, newRun, retryMonth } from '../../src/core/rules.ts';
+import { mayRun } from '../../src/core/may.ts';
 import { decodeMeta, decodeRun, encodeMeta, encodeRun, newMeta, safeStore } from '../../src/core/save.ts';
 import type { State } from '../../src/core/types.ts';
 import { at, find, move, nights, prob, run } from './helpers.ts';
@@ -65,6 +66,26 @@ describe('месяцы', () => {
     expect(retryMonth(start, ['b'])).toMatchObject({ week: 5, nerves: 6, journal: ['a', 'b'] });
     expect(retryMonth({ ...start, nerves: 9 }, []).nerves).toBe(9);
   });
+  it('второе дыхание: повторы дают +2, +4, +6 и не больше 20, сразу и во все следующие недели', () => {
+    const first = newRun(4);
+    expect('boost' in first).toBe(false);
+    let s: State = { ...first, week: 5, habits: ['early'], spoons: 25, weekSpoons: 25 };
+    const seen: number[][] = [];
+    for (let i = 0; i < 12; i++) { s = retryMonth(s, []); seen.push([s.boost!, s.spoons, s.weekSpoons]); }
+    // 25 – это 20 и 3 за ранний подъем и 2 из заначки: повтор прибавляет только свое.
+    expect(seen.slice(0, 3)).toEqual([[2, 27, 27], [4, 29, 29], [6, 31, 31]]);
+    expect(seen.slice(8)).toEqual([[18, 43, 43], [20, 45, 45], [20, 45, 45], [20, 45, 45]]);
+    // Прибавка живет до конца захода, в том числе в следующем месяце и в его повторе.
+    const shop = (week: number, boost?: number): State => run({ ...at(6, {}, { week, ...(boost ? { boost } : {}) }), phase: 'shop', shop: { habits: [], foods: [], rerolls: 0 } }, { t: 'leaveShop' }).state;
+    expect([shop(6).spoons, shop(6, 4).spoons, shop(8, 4).weekSpoons]).toEqual([20, 24, 24]);
+    expect(retryMonth(shop(8, 4), [])).toMatchObject({ week: 9, boost: 6, spoons: 26, weekSpoons: 26 });
+    // Дела те же: зерно не меняется, исходный чекпойнт цел.
+    expect(retryMonth(first, []).seed).toBe(first.seed);
+    expect(first.spoons).toBe(20);
+  });
+  it('второе дыхание в показе мая', () => {
+    expect(retryMonth(mayRun(), [])).toMatchObject({ week: 9, boost: 2, spoons: 25, weekSpoons: 25 });
+  });
 });
 
 describe('холодильники', () => {
@@ -103,6 +124,15 @@ describe('сохранение', () => {
     expect(back.state).toEqual(s);
     expect(back.state.day).toBe(2);
     expect(play(back.state)).toEqual(play(s));
+  });
+  it('старое сохранение без прибавки читается, с прибавкой тоже', () => {
+    const old = newRun(9), text = encodeRun({ state: old, checkpoint: old });
+    expect(text).not.toContain('boost');
+    expect(decodeRun(text)).toEqual({ state: old, checkpoint: old });
+    expect(retryMonth(decodeRun(text)!.checkpoint, []).spoons).toBe(22);
+    const next = retryMonth(old, []);
+    expect(decodeRun(encodeRun({ state: next, checkpoint: next }))!.state.boost).toBe(2);
+    for (const boost of [-2, 1.5, 22, '2', null]) expect(decodeRun(encodeRun({ state: { ...old, boost } as State, checkpoint: old }))).toBeNull();
   });
   it('битое и старое не читается и не роняет игру', () => {
     const good = JSON.parse(encodeRun({ state: newRun(1), checkpoint: newRun(1) }));

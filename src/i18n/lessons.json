@@ -153,7 +153,8 @@
    "habits": "привычки",
    "food": "еда",
    "monday": "новая неделя: {n} {n:ложка|ложки|ложек}",
-   "month": "месяц позади: +{n} {n:нерв|нерва|нервов}"
+   "month": "месяц позади: +{n} {n:нерв|нерва|нервов}",
+   "wind": "второе дыхание: +{n} {n:ложка|ложки|ложек} в неделю"
   },
   "forecast": {
    "enough": "ложек хватит",
@@ -317,7 +318,7 @@
    "title": "Куда ушли нервы",
    "row": "Неделя {week}: босс {boss}, ложек {spoons}",
    "tryHead": "Попробуй так",
-   "retry": "продолжить с начала месяца",
+   "retry": "дела те же, ложек на {n} больше",
    "fresh": "новая игра с первой недели",
    "tips": {
     "growth": "Растущие дела бей в первый же день. На второй они уже дороже.",
@@ -489,7 +490,8 @@
    "habits": "habits",
    "food": "food",
    "monday": "new week: {n} {n:spoon|spoons|spoons}",
-   "month": "one month down: +{n} {n:nerve|nerves|nerves}"
+   "month": "one month down: +{n} {n:nerve|nerves|nerves}",
+   "wind": "second wind: +{n} {n:spoon|spoons|spoons} a week"
   },
   "forecast": {
    "enough": "enough spoons",
@@ -653,7 +655,7 @@
    "title": "Where your nerves went",
    "row": "Week {week}: boss {boss}, spoons {spoons}",
    "tryHead": "Try this",
-   "retry": "continue from the start of the month",
+   "retry": "same chores, +{n} {n:spoon|spoons|spoons} a week",
    "fresh": "a new game from week one",
    "tips": {
     "growth": "Hit growing chores on day one. On day two they already cost more.",

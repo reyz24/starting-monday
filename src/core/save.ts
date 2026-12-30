@@ -1,5 +1,6 @@
 // Сохранение с номером версии. Чтение никогда не бросает: битое или старое возвращает null.
 import { FRIDGES, KINDS, PRICES } from './content.ts';
+import { BOOST_MAX } from './items.ts';
 import type { BossPart, FridgeCode, KindCode, Lang, Problem, State } from './types.ts';
 
 export const SAVE_VERSION = 1;
@@ -47,6 +48,7 @@ export function isState(x: unknown): x is State {
     && listOf(s.themes, (t) => typeof t === 'string') && s.themes.length === 7 && listOf(s.journal, (k) => typeof k === 'string')
     && (s.boss === null || (isObj(s.boss) && isInt(s.boss.power) && listOf(s.boss.from, isPart)))
     && (s.shop === null || (isObj(s.shop) && Array.isArray(s.shop.habits) && Array.isArray(s.shop.foods)))
+    && (s.boost === undefined || (isInt(s.boost) && s.boost >= 0 && s.boost <= BOOST_MAX))
     && isObj(s.stats);
 }
 

@@ -87,6 +87,8 @@ export interface State {
   spoons: number;
   /** Сколько ложек было утром понедельника: столько крючков на рейлинге. */
   weekSpoons: number;
+  /** «Второе дыхание»: сколько ложек в неделю прибавили повторы месяца. До первого повтора поля нет. */
+  boost?: number;
   forks: number;
   extraHits: number;
   nerves: number;

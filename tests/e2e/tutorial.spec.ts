@@ -223,7 +223,7 @@ test('поражение показывает, куда ушли нервы', as
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-shots/lost.png' });
   const texts = (await page.evaluate(() => window.__sm.texts())).join('\n');
-  for (const t of ['Куда ушли нервы', 'Неделя 3: босс 26, ложек 22', 'Неделя 5: босс 35, ложек 7', 'Растущие дела бей в первый же день', 'продолжить с начала месяца', 'новая игра с первой недели']) expect(texts).toContain(t);
+  for (const t of ['Куда ушли нервы', 'Неделя 3: босс 26, ложек 22', 'Неделя 5: босс 35, ложек 7', 'Растущие дела бей в первый же день', 'дела те же, ложек на 2 больше', 'новая игра с первой недели']) expect(texts).toContain(t);
   expect((await state(page)).stats.bites).toHaveLength(2);
   expect(errors).toEqual([]);
 });

@@ -17,6 +17,7 @@
     "balance": "node src/bots/balance.ts",
     "balance:quick": "node src/bots/balance.ts --quick",
     "minutes": "node src/bots/minutes.ts",
+    "luck": "node src/bots/luck.ts",
     "art": "node tools/art.mjs",
     "test:e2e": "node tools/pw.mjs test",
     "perf": "vite build && node tools/perf.mjs",

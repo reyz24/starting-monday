@@ -7,7 +7,7 @@ import {
 import { AFTER_FIRST_HIT, FIRST_ARRIVALS, FIRST_SHOP, FIRST_SPOONS, FIRST_THEMES, isScripted, tutorAllows, tutorStep } from './firstWeek.ts';
 import {
   BRUNCH_HITS, COFFEE, ENERGY, ENERGY_DEBT, NEEDS_TARGET, PELMENI, STASH_MAX, TEA,
-  biteOf, cellCap, has, hitPower, hitsLeft, isQuiet, meetingsPerNight, weekSpoons,
+  biteOf, cellCap, has, hitPower, hitsLeft, isQuiet, meetingsPerNight, nextBoost, weekSpoons,
 } from './items.ts';
 import { STREAM, pick, shuffle, stream } from './rng.ts';
 import type {
@@ -529,11 +529,15 @@ function newWeek(s: State, log: Log): void {
   log?.push({ t: 'week', week: s.week });
 }
 
-/** «Начать март заново»: чекпойнт месяца, нервов не меньше 6. Открытые пары не забываются. */
+/** «Начать март заново»: чекпойнт месяца, нервов не меньше 6, ложек в неделю больше с каждым повтором. Открытые пары не забываются. */
 export function retryMonth(checkpoint: State, journal: readonly string[]): State {
   const c = clone(checkpoint);
   c.nerves = Math.min(c.maxNerves, Math.max(6, c.nerves));
   c.journal = [...new Set([...c.journal, ...journal])];
+  c.boost = nextBoost(checkpoint);
+  const more = c.boost - (checkpoint.boost ?? 0);
+  c.spoons += more;
+  c.weekSpoons += more;
   return c;
 }
 export const isMonthStart = (s: State): boolean => s.phase === 'morning' && s.day === 0 && (s.week - 1) % 4 === 0;

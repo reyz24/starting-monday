@@ -21,6 +21,7 @@
 - **Лиловый «?» у головы** – на дверце есть знакомый. Сведи их в один день, и чаще всего оба уйдут сами. Кто с кем знаком, записано в журнале.
 - **В воскресенье** бей босса и трать купоны на привычки и еду.
 - **Если ложек на босса не хватит**, он заберет нервы. Кончатся нервы – конец игры. Хватит ли, видно под лентой «Босс».
+- **Проиграл** – начни месяц заново: дела те же, а ложек на 2 в неделю больше, и так с каждым повтором, до 20.
 - Первая неделя учебная, памятка всегда под знаком «?». Пробел или щелчок ускоряет ночь, M выключает звук.
 
 В игре 40 дел, 76 встреч, 18 привычек и блюд, 3 холодильника, русский и английский языки.
@@ -30,7 +31,7 @@
 TypeScript, Vite, PixiJS (WebGL). Других библиотек в игре нет, все звуки синтезируются, на чужие домены запросов нет.
 
 - `src/core` – правила без браузера. Состояние неизменяемое: функция берет состояние и действие, возвращает новое состояние и события. Экран ничего не считает, он проигрывает события.
-- `src/bots` – боты играют тем же ядром и проверяют баланс: [reports/balance.md](reports/balance.md), [reports/minutes.md](reports/minutes.md).
+- `src/bots` – боты играют тем же ядром и проверяют баланс: [reports/balance.md](reports/balance.md), [reports/minutes.md](reports/minutes.md). Решает расклад или игра – [reports/luck.md](reports/luck.md): где один бот проиграл, другой выиграл все 50 раскладов из 50.
 - `src/view` – экран: персонажи из слоев, свет и изгиб «живого пластика», сцены. Скорость: [reports/performance.md](reports/performance.md).
 - `style` – эталоны: персонажи, вещи и экраны в SVG. `npm run art` собирает из них атласы.
 
@@ -41,6 +42,7 @@ npm test               # правила, 1000 случайных заходов,
 npm run test:e2e       # настоящий браузер: мышь, палец, 12 недель через интерфейс
 npm run balance        # около 10 800 заходов ботов
 npm run minutes        # минуты контента
+npm run luck           # удача или игра, повторы месяца
 npm run perf           # кадры и память в Chrome (Windows)
 ```
 
@@ -69,6 +71,7 @@ You can put any of them off, but they grow, melt, blow up and meet their neighbo
 - **A purple “?” by a chore’s head** means someone it knows is on the door. Put them on the same day, and most of the time both leave. The journal keeps track of who knows whom.
 - **On Sunday** beat the boss and spend coupons on habits and food.
 - **Short on spoons** for the boss? He takes your nerves. Run out of nerves and you lose. The forecast is right under the boss tape.
+- **Lost?** Start the month again: same chores, 2 more spoons a week with every retry, up to 20.
 - The first week is a tutorial, and the cheat sheet lives under “?”. Space or a click speeds up the night, M mutes the sound.
 
 40 chores, 76 meetings, 18 habits and dishes, 3 fridges, English and Russian.

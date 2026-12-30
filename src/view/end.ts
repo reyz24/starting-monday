@@ -1,6 +1,7 @@
 // Конец захода: отпуск или «Начнешь с понедельника?».
 import { Container, Graphics } from 'pixi.js';
 import { monthOf } from '../core/content.ts';
+import { nextBoost } from '../core/items.ts';
 import { joinName } from '../core/names.ts';
 import type { Bite } from '../core/types.ts';
 import { L, T, fill, lang } from '../i18n/index.ts';
@@ -56,7 +57,7 @@ export class EndScene extends Scene {
       const cx = won ? x : 800, cy = bites.length ? 734 : y + 220;
       // Шутка на кнопке не говорит, что она делает: это сказано мелко под ней.
       const under = (text: string, at: number): void => { const t = label(text, { size: 21, color: '#ffffff', weight: 800 }); t.position.set(at, cy + 54); this.root.addChild(t); };
-      if (!won) { this.button(T.end.retry(month), cx - 170, cy, 316, 64, BLUE, 95, () => resolve('retry')); under(L.lost.retry, cx - 170); under(L.lost.fresh, cx + 170); }
+      if (!won) { this.button(T.end.retry(month), cx - 170, cy, 316, 64, BLUE, 95, () => resolve('retry')); under(fill(L.lost.retry, { n: nextBoost(door.game.checkpoint) }), cx - 170); under(L.lost.fresh, cx + 170); }
       this.button(T.end.fresh, won ? cx : cx + 170, cy, won ? 420 : 316, 64, RED, 95, () => resolve('fresh'));
       this.button(T.menu.quit, cx, cy + (won ? 76 : 104), 260, 52, GREY, 95, () => resolve('quit'));
     });
