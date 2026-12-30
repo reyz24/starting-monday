@@ -5,6 +5,7 @@
   "type": "module",
   "description": "С понедельника / Starting Monday: a turn-based roguelike puzzle about procrastination",
   "author": "Александр Соснов",
+  "homepage": "https://reyz24.github.io/starting-monday/",
   "engines": {
     "node": ">=24"
   },

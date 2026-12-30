@@ -2,7 +2,7 @@
 
 Отложить можно все. Но отложенное живет.
 
-**Играть: {{ИГРА}}** – в браузере, без установки и регистрации. [Коротко на одной странице (PDF)]({{ИГРА}}onepager.pdf). [English below](#starting-monday).
+**Играть: https://reyz24.github.io/starting-monday/** – в браузере, без установки и регистрации. [Коротко на одной странице (PDF)](https://reyz24.github.io/starting-monday/onepager.pdf). [English below](#starting-monday).
 
 ![Воскресенье: босс Налогостоматогости](docs/img/sunday.jpg)
 
@@ -56,7 +56,7 @@ npm run perf           # кадры и память в Chrome (Windows)
 
 Put anything off. It won’t wait quietly.
 
-**Play: {{ИГРА}}** – in the browser, no install, no sign-up.
+**Play: https://reyz24.github.io/starting-monday/** – in the browser, no install, no sign-up.
 
 A turn-based roguelike puzzle about procrastination. An ordinary week hangs on a fridge door. Every morning brings chores: dishes, the dentist, taxes, mom.
 You can put any of them off, but they grow, melt, blow up and meet their neighbors, and on Sunday whatever is left gets taped together into one boss. Vacation is 12 weeks away.
