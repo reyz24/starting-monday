@@ -10,6 +10,7 @@ import { Door } from './view/door.ts';
 import { Flow } from './view/flow.ts';
 import { loadFonts } from './view/fonts.ts';
 import { Game } from './view/game.ts';
+import { helpSheet } from './view/help.ts';
 import { Input } from './view/input.ts';
 import { sfx } from './view/audio.ts';
 import { applyShake, clock, tick, tween } from './view/juice.ts';
@@ -48,6 +49,8 @@ function applyLang(l: Lang): void {
 applyLang(game.meta.settings.lang ?? systemLang());
 applySettings();
 
+/** Персонажи начального экрана и темы первого марта. */
+const TITLE_THEMES = ['home', 'health', 'family'];
 const host: Host = {
   stage, input, game, layer,
   changed: applySettings,
@@ -57,7 +60,8 @@ const host: Host = {
     else door?.relabel();
   },
   toTitle: showTitle,
-  restart: () => { void play(true); },
+  themes: () => (title ? TITLE_THEMES : atlasesFor(game.state)),
+  relearn: () => { game.relearn(); void play(false); },
 };
 
 function leave(): void {
@@ -73,8 +77,8 @@ function showTitle(): void {
   title = new Title(host, (fresh) => { void play(fresh); });
   // Темы марта грузятся, пока игрок смотрит на дверцу.
   void (async () => {
-    for (const n of ['home', 'health', 'family', 'bg-night']) await loadAtlas(n).catch(() => {});
-    await loadRelief(['family', 'health', 'home']);
+    for (const n of [...TITLE_THEMES, 'bg-night']) await loadAtlas(n).catch(() => {});
+    await loadRelief([...TITLE_THEMES].reverse());
   })();
 }
 
@@ -87,9 +91,10 @@ async function play(fresh: boolean): Promise<void> {
   title = null;
   leave();
   door = new Door(stage, game, input);
-  world.addChild(door.root);
+  world.addChild(door.root, door.signs);
   const d = door;
   d.onMenu = () => { if (!d.playing) menuSheet(host); };
+  d.onHelp = () => helpSheet(host);
   flow = new Flow(door);
   void flow.enter();
   // Рельеф первым, потом в фоне скачивается все остальное.
@@ -121,6 +126,6 @@ stage.app.ticker.add((t) => {
   sfx.update();
   applyShake(stage.root, -stage.view.x * stage.view.scale, -stage.view.y * stage.view.scale);
 });
-installDebug(stage, game, () => door, input);
+installDebug(stage, game, () => door, input, () => flow);
 if (debugOn && game.hasRun && new URLSearchParams(location.search).has('go')) void play(false);
 else showTitle();

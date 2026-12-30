@@ -3,6 +3,7 @@ import { apply } from '../core/rules.ts';
 import type { Action, State } from '../core/types.ts';
 import type { Stage } from './app.ts';
 import type { Door } from './door.ts';
+import type { Flow } from './flow.ts';
 import type { Game } from './game.ts';
 import type { Input } from './input.ts';
 import { loudness, sfx } from './audio.ts';
@@ -15,7 +16,7 @@ import { drawnTexts, label } from './text.ts';
 
 export const debugOn = new URLSearchParams(location.search).get('debug') === '1';
 
-export function installDebug(stage: Stage, game: Game, door: () => Door | null, input: Input): void {
+export function installDebug(stage: Stage, game: Game, door: () => Door | null, input: Input, flow: () => Flow | null): void {
   if (!debugOn) return;
   const toPage = (x: number, y: number): { x: number; y: number } => ({ x: (x - stage.view.x) * stage.view.scale, y: (y - stage.view.y) * stage.view.scale });
   const sm = {
@@ -48,6 +49,12 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     },
     day(d: number) { const r = door()!.cal.cols[d]!; return toPage(r.x + r.w / 2, 480); },
     get audio() { return { on: !!sfx.ctx, state: sfx.ctx?.state ?? 'none', ...sfx.log }; },
+    /** Урок или подсказка на экране. */
+    get lesson() { return flow()?.tutor.look() ?? null; },
+    get meeting(): string { return door()?.meeting ?? ''; },
+    get outlook() { return door()?.outlook ?? null; },
+    /** Последний отказ с причиной. */
+    get refusal(): string { return door()?.refusal ?? ''; },
     texts: drawnTexts, loudness, get shaking(): number { return shaking(); }, get rush(): boolean { return clock.rush; },
     /** Лист всех персонажей из атласов, в раскладке style/cast.png. */
     cast: () => showCast(stage),

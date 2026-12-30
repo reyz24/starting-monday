@@ -10,6 +10,21 @@ export const FIRST_ARRIVALS: KindCode[][] = [
 export const AFTER_FIRST_HIT: KindCode = 'dentist';
 export const FIRST_SHOP: { habits: Habit[]; foods: Food[] } = { habits: ['stash', 'perfect'], foods: ['coffee', 'tea'] };
 
+/** Уроки первой недели по порядку. */
+export const FIRST_LESSONS = [
+  'goal', 'spoons', 'hit', 'why', 'tomorrow', 'sleep', 'grew', 'meet', 'meetSecond', 'watch', 'free', 'urgent', 'gym', 'boss', 'rent',
+  'router', 'guests', 'nerves', 'fight', 'shop',
+] as const;
+/** Подсказки по случаю, со второй недели; порядок – важность. */
+export const TIPS = [
+  'short', 'noSpoons', 'lastFood', 'lowNerves', 'boom', 'gift', 'stamp', 'envelope', 'split', 'question', 'known', 'glued', 'eaten', 'undo',
+  'food', 'habit',
+] as const;
+export type LessonKey = (typeof FIRST_LESSONS)[number];
+export type TipKey = (typeof TIPS)[number];
+/** Все, что обучение может пометить показанным. */
+export const ALL_LESSONS: string[] = [...FIRST_LESSONS, 'card', ...TIPS];
+
 export const isScripted = (s: State): boolean => s.scripted && s.week === 1;
 
 /** Пропускает ли обучение это действие. */

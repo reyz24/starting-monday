@@ -7,7 +7,7 @@ export const en: Texts = {
   months: ['March', 'April', 'May'],
   today: (day) => `Today, ${day}`,
   week: (month, n) => `${month}, week ${n} of 12`,
-  vacation: (n) => (n > 0 ? `Vacation in ${n} ${n === 1 ? 'week' : 'weeks'}` : 'Vacation this week'),
+  vacation: (n) => `Vacation in ${n} ${n === 1 ? 'week' : 'weeks'}`,
   bossSum: (n) => `Boss: ${n}`,
   bossPower: 'boss power',
   tags: {
@@ -69,9 +69,6 @@ export const en: Texts = {
     rest: ['A day off. I have no words.', 'Quiet. Suspicious.'],
     lost: ['Out of nerves. Starting again Monday?'],
     won: ['Vacation. Keys under the mat. I will check.'],
-  },
-  tutor: {
-    hit: 'Click it', tomorrow: 'And put this one on tomorrow', meet: 'I think they know each other', urgent: 'Urgent can wait. Tested', sunday: 'Everyone you put off is coming tomorrow',
   },
   lines: {
     dishes: 'I’ll just soak for a bit.',

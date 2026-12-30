@@ -4,12 +4,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const { chromium } = await import('@playwright/test');
 const { newRun } = await import('../src/core/rules.ts');
 const { encodeRun, encodeMeta, newMeta } = await import('../src/core/save.ts');
+const { ALL_LESSONS } = await import('../src/core/firstWeek.ts');
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
 const p = (id, code, power) => ({ id, code, power, age: 0, sticker: null, parts: [code], fresh: false, iced: false });
 const state = { ...newRun(3), tutor: 3, week: 2, day: 6, phase: 'morning', spoons: 12, weekSpoons: 20, coupons: 14, habits: ['ladle', 'thick', 'clip'], cells: [[], [], [], [], [], [], [p(1, 'tax', 6), p(2, 'dentist', 4), p(3, 'guests', 3)]] };
 const page = await browser.newPage({ viewport: { width: 1200, height: 675 } });
-await page.addInitScript(([r, m]) => { localStorage.setItem('starting-monday/run', r); localStorage.setItem('starting-monday/meta', m); }, [encodeRun({ state, checkpoint: state }), encodeMeta({ ...newMeta(), runs: 1, settings: { ...newMeta().settings, lang: 'ru' } })]);
+await page.addInitScript(([r, m]) => { localStorage.setItem('starting-monday/run', r); localStorage.setItem('starting-monday/meta', m); }, [encodeRun({ state, checkpoint: state }), encodeMeta({ ...newMeta(), runs: 1, lessons: ALL_LESSONS, settings: { ...newMeta().settings, lang: 'ru' } })]);
 await page.goto('http://localhost:5173/?debug=1&go=1');
 await page.waitForFunction(() => window.__sm?.scene === 'boss');
 await page.waitForTimeout(1600);
@@ -26,7 +27,7 @@ for (const [name, s, act] of [
   ['shop', shop, async (q) => { await q.waitForTimeout(1500); }],
 ]) {
   const q = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-  await q.addInitScript(([r, m]) => { localStorage.setItem('starting-monday/run', r); localStorage.setItem('starting-monday/meta', m); }, [encodeRun({ state: s, checkpoint: s }), encodeMeta({ ...newMeta(), runs: 1, settings: { ...newMeta().settings, lang: 'ru' } })]);
+  await q.addInitScript(([r, m]) => { localStorage.setItem('starting-monday/run', r); localStorage.setItem('starting-monday/meta', m); }, [encodeRun({ state: s, checkpoint: s }), encodeMeta({ ...newMeta(), runs: 1, lessons: ALL_LESSONS, settings: { ...newMeta().settings, lang: 'ru' } })]);
   await q.goto('http://localhost:5173/?debug=1&go=1');
   await q.waitForFunction(() => window.__sm && window.__sm.scene !== 'title');
   await q.waitForTimeout(1800);

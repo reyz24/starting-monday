@@ -37,7 +37,6 @@ export interface Texts {
   newMonth: string[];
   unlocked(name: string): string;
   notes: Record<NoteKey, string[]>;
-  tutor: Record<'hit' | 'tomorrow' | 'meet' | 'urgent' | 'sunday', string>;
   lines: Record<KindCode, string>;
   goods: Record<Habit | Food, { name: string; text: string }>;
   meetings: Record<string, string>;

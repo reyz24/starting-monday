@@ -3,9 +3,9 @@ import { Container, Graphics, Sprite } from 'pixi.js';
 import { FRIDGES, MAX_FOODS, MAX_HABITS, WEEKS, monthOf } from '../core/content.ts';
 import { hitsLeft } from '../core/items.ts';
 import type { Food, Habit, State } from '../core/types.ts';
-import { T } from '../i18n/index.ts';
+import { L, T, fill } from '../i18n/index.ts';
 import { nightFilter, piece, put, ui } from './assets.ts';
-import { Spring, clamp, clock, tween } from './juice.ts';
+import { AMBIENT, Spring, clamp, clock, tween } from './juice.ts';
 import { chromeText, label, magnetText, paint, cached, setLabel, sprite, textTexture } from './text.ts';
 
 const HABIT = { x: 478, y: 84, step: 64, k: 0.47 };
@@ -56,6 +56,13 @@ export class Hud {
   private readonly switchOff = ui('switchOff');
   private readonly switchText = label('', { size: 19, color: '#51677a' });
   private readonly switchGlow = new Graphics().roundRect(1464, 732, 104, 138, 22).stroke({ color: 0xffe45c, width: 7 });
+  private readonly captions = {
+    energy: label('', { size: 21, color: '#0d4a43' }), nerves: label('', { size: 22, color: '#ffffff' }),
+    coupons: label('', { size: 18, color: '#0d4a43' }), habits: label('', { size: 18, color: '#0d4a43' }), food: label('', { size: 18, color: '#0d4a43' }),
+  };
+  private readonly couponPile = new Container();
+  /** Чего новичок пока не видит: места для вещей до магазина, купоны до боя, записку холодильника всю первую неделю. */
+  shows: () => { goods: boolean; coupons: boolean; note: boolean } = () => ({ goods: true, coupons: true, note: true });
   private isNight = false;
   private ready = false;
   private shownCoupons = -1;
@@ -77,15 +84,19 @@ export class Hud {
     }
     dim.addChild(this.slots);
     [[-7, 4, -0.2], [-3, 2, -0.05], [0, 0, 0.1]].forEach(([dx, dy, r]) => {
-      const c = ui('coupon'); c.position.set(COUPON.x + dx!, COUPON.y + dy!); c.rotation = r!; c.scale.set(c.scale.x * 0.86); dim.addChild(c);
+      const c = ui('coupon'); c.position.set(COUPON.x + dx!, COUPON.y + dy!); c.rotation = r!; c.scale.set(c.scale.x * 0.86); this.couponPile.addChild(c);
     });
     this.couponNumber.position.set(COUPON.x + 58, COUPON.y + 34); this.couponNumber.rotation = 0.1;
     const card = ui('card'); card.position.set(1206, 84); card.rotation = 0.07;
     this.cardText.position.set(1204, 122); this.cardText.rotation = 0.07;
-    dim.addChild(this.couponNumber, card, this.cardText);
+    const { energy, nerves, coupons, habits, food } = this.captions;
+    energy.position.set(100, 856); nerves.position.set(1259, 829); coupons.position.set(1036, 138); habits.position.set(606, 134); food.position.set(874, 134);
+    this.couponPile.addChild(this.couponNumber, coupons);
+    this.slots.addChild(habits, food);
+    dim.addChild(this.couponPile, card, this.cardText);
     dim.addChild(ui('rail'), this.spoonRow);
     this.spoonNumber.position.set(104, 800); this.spoonNumber.rotation = -0.1;
-    dim.addChild(this.spoonNumber, this.eggRow, this.tray);
+    dim.addChild(this.spoonNumber, this.eggRow, this.tray, energy, nerves);
     this.switchText.position.set(1516, 849);
     this.switchRoot.addChild(this.switchGlow, this.switchOn, this.switchOff, this.switchText);
     this.switchRoot.pivot.set(1516, 801); this.switchRoot.position.set(1516, 801);
@@ -110,13 +121,21 @@ export class Hud {
     const sunday = s.phase === 'boss';
     this.weekString = T.week(T.months[monthOf(s.week)]!, s.week);
     this.setWeek();
-    setLabel(this.cardText, textTexture(T.vacation(WEEKS - s.week), { size: 13.2, color: '#1E1B2E', weight: 800, wrap: 150, fit: 18 }));
+    setLabel(this.cardText, textTexture(T.vacation(WEEKS - s.week + 1), { size: 13.2, color: '#1E1B2E', weight: 800, wrap: 150, fit: 18 }));
     this.setTitle(s.day);
     this.setCoupons(s.coupons);
     this.setSpoons(s, sunday);
     this.setEggs(s.nerves, s.maxNerves);
     this.setGoods(s);
     setLabel(this.switchText, textTexture(T.sleep, { size: 19, color: '#51677a' }));
+    const { captions: c } = this;
+    setLabel(c.energy, textTexture(L.captions.energy, { size: 21, color: '#0d4a43' }));
+    for (const k of ['coupons', 'habits', 'food'] as const) setLabel(c[k], textTexture(L.captions[k], { size: 18, color: '#0d4a43' }));
+    this.reveal();
+  }
+  private reveal(): void {
+    const v = this.shows();
+    this.slots.visible = v.goods; this.couponPile.visible = v.coupons; this.noteRoot.visible = v.note;
   }
 
   private weekString = '';
@@ -133,6 +152,13 @@ export class Hud {
   }
 
   addCoupon(n: number): void { this.setCoupons(this.shownCoupons + n); }
+  /** Удар: у числа ложек всплывает «–1». */
+  minus(): void {
+    const s = label('–1', { size: 38, color: '#FF3B3B', outline: '#ffffff' });
+    s.position.set(142, 762);
+    this.bright.addChild(s);
+    void tween(600, (k) => { if (!s.destroyed) { s.y = 762 - 34 * k; s.alpha = Math.min(1, (1 - k) * 2.5); s.scale.set(Math.min(1, 0.6 + k * 4)); } }, (k) => k, AMBIENT).then(() => { if (!s.destroyed) s.destroy(); });
+  }
   /** Бабушкин холодильник вернул ложку. */
   addSpoon(): void { this.spoonPop.x = 1.5; }
 
@@ -173,12 +199,19 @@ export class Hud {
         return { s: e, ok: true, bob: 0 };
       });
     }
+    this.alive = nerves;
     this.eggs.forEach((e, i) => { e.ok = i < nerves; this.drawEgg(e); });
+    setLabel(this.captions.nerves, textTexture(fill(L.captions.nerves, { n: nerves }), { size: 22, color: '#ffffff' }));
   }
+  private alive = 0;
+  private scared = 0;
+  /** Сколько последних яиц боится: столько нервов заберет босс. */
+  fear(n: number): void { if (n !== this.scared) { this.scared = n; for (const e of this.eggs) this.drawEgg(e); } }
+  private faceOf(i: number): EggFace { return this.face === 'egg' && i >= this.alive - this.scared && i < this.alive ? 'eggFear' : this.face; }
   /** Треснуло яйцо номер i. */
   crack(i: number): void { const e = this.eggs[i]; if (e) { e.ok = false; this.drawEgg(e); } }
   private drawEgg(e: { s: Sprite; ok: boolean }): void {
-    const p = piece('ui', e.ok ? this.face : 'shell');
+    const p = piece('ui', e.ok ? this.faceOf(this.eggs.indexOf(e as (typeof this.eggs)[number])) : 'shell');
     e.s.texture = p.texture;
     e.s.anchor.set((-p.x * p.scale) / p.texture.width, (-p.y * p.scale) / p.texture.height);
   }
@@ -232,13 +265,14 @@ export class Hud {
   /** Выключатель зовет, когда день можно закончить. */
   canSleep = false;
   update(dt: number): void {
+    this.reveal();
     this.couponNumber.scale.set(this.couponPop.step(dt));
     this.spoonNumber.scale.set(this.spoonPop.step(dt));
     const pulse = 0.5 + 0.5 * Math.sin(clock.now * 4.5);
     this.switchGlow.alpha = this.canSleep ? 0.35 + 0.65 * pulse : 0;
     this.switchRoot.scale.set(this.canSleep ? 1 + 0.025 * pulse : 1);
     this.switchRoot.alpha = this.canSleep || this.isNight ? 1 : 0.72;
-    this.eggs.forEach((e, i) => { e.s.y = EGGS.y + (e.ok ? Math.sin(clock.now * (this.face === 'eggFear' ? 17 : 1.6) + i * 0.7) * (this.face === 'eggFear' ? 1 : 0.8) : 0); });
+    this.eggs.forEach((e, i) => { e.s.y = EGGS.y + (e.ok ? Math.sin(clock.now * (this.faceOf(i) === 'eggFear' ? 17 : 1.6) + i * 0.7) * (this.faceOf(i) === 'eggFear' ? 1 : 0.8) : 0); });
     for (const g of this.goods) {
       const b = Math.sin((clock.now / 3 + g.phase) * Math.PI * 2);
       const q = g.bounce.step(dt);

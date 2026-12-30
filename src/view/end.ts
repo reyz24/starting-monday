@@ -2,7 +2,8 @@
 import { Container, Graphics } from 'pixi.js';
 import { monthOf } from '../core/content.ts';
 import { joinName } from '../core/names.ts';
-import { T, lang } from '../i18n/index.ts';
+import type { Bite } from '../core/types.ts';
+import { L, T, fill, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
 import { loadAtlas, ui } from './assets.ts';
 import { sfx } from './audio.ts';
@@ -34,22 +35,51 @@ export class EndScene extends Scene {
       [T.end.postponed, String(s.stats.postponed)],
       [T.end.pairs, `${door.game.meta.journal.length} ${T.end.of} 76`],
     ];
-    const x = won ? 1220 : 800, y = won ? 430 : 470;
+    // Куда ушли нервы: четыре последних воскресенья, где босс их забрал.
+    const bites = won ? [] : (s.stats.bites ?? []).slice(-4);
+    const x = won ? 1220 : bites.length ? 495 : 800, y = won ? 430 : bites.length ? 486 : 470;
     const paper = new Container(); paper.position.set(x, y);
     paper.addChild(sprite(plate(560, 300, 14, '#FFFBF0', { shadow: 3 })));
     stats.forEach(([a, b], i) => {
-      const l = sprite(textTexture(a, { size: 22, color: '#5a5676', weight: 800, align: 'left' })), r = sprite(textTexture(b, { size: 25, color: '#1E1B2E', align: 'right', wrap: 270, fit: 32 }));
+      const l = sprite(textTexture(a, { size: 22, color: '#5a5676', weight: 800, align: 'left' }));
+      const r = sprite(textTexture(b, { size: 25, color: '#1E1B2E', align: 'right', wrap: 480 - l.texture.width, fit: 32 }));
       l.position.set(-250, -108 + i * 54); r.position.set(250, -108 + i * 54);
       if (i) paper.addChild(new Graphics().moveTo(-250, -135 + i * 54).lineTo(250, -135 + i * 54).stroke({ color: 0xe9ddc4, width: 2 }));
       paper.addChild(l, r);
     });
     this.root.addChild(paper);
-    void tween(300, (k) => { paper.scale.set(0.7 + 0.3 * k); paper.alpha = Math.min(1, k * 2); }, ease.back);
+    const sheets = [paper];
+    if (bites.length) sheets.push(this.losses(bites, s.stats.meetings < s.stats.weeks));
+    void tween(300, (k) => { for (const p of sheets) { p.scale.set(0.7 + 0.3 * k); p.alpha = Math.min(1, k * 2); } }, ease.back);
     return new Promise<Choice>((resolve) => {
       const month = T.months[monthOf(door.game.checkpoint.week)]!;
-      if (!won) this.button(T.end.retry(month), x - 170, y + 220, 316, 64, BLUE, 95, () => resolve('retry'));
-      this.button(T.end.fresh, won ? x : x + 170, y + 220, won ? 420 : 316, 64, RED, 95, () => resolve('fresh'));
+      const cx = won ? x : 800, cy = bites.length ? 734 : y + 220;
+      // Шутка на кнопке не говорит, что она делает: это сказано мелко под ней.
+      const under = (text: string, at: number): void => { const t = label(text, { size: 21, color: '#ffffff', weight: 800 }); t.position.set(at, cy + 54); this.root.addChild(t); };
+      if (!won) { this.button(T.end.retry(month), cx - 170, cy, 316, 64, BLUE, 95, () => resolve('retry')); under(L.lost.retry, cx - 170); under(L.lost.fresh, cx + 170); }
+      this.button(T.end.fresh, won ? cx : cx + 170, cy, won ? 420 : 316, 64, RED, 95, () => resolve('fresh'));
     });
+  }
+
+  /** По неделям: сила босса, сколько было ложек, сколько яиц разбилось; ниже один совет. */
+  private losses(bites: Bite[], few: boolean): Container {
+    const c = new Container(); c.position.set(1103, 486);
+    c.addChild(sprite(plate(592, 380, 14, '#FFFBF0', { shadow: 3 })));
+    const left = (text: string, size: number, color: string, y: number, weight = 900): void => { const t = sprite(textTexture(text, { size, color, weight, align: 'left', wrap: 380, fit: 34 })); t.position.set(-270, y); c.addChild(t); };
+    left(L.lost.title, 28, '#1E1B2E', -156);
+    bites.forEach((b, i) => {
+      const y = -110 + i * 40;
+      left(fill(L.lost.row, { week: b.week, boss: b.power, spoons: b.hits }), 22, '#3a3357', y, 800);
+      for (let n = 0; n < b.lost; n++) { const e = ui('shell'); e.scale.set(e.scale.x * 0.62); e.position.set(262 - n * 30, y); c.addChild(e); }
+    });
+    const grown = bites.reduce((n, b) => n + b.grown, 0), all = bites.reduce((n, b) => n + b.power, 0);
+    const tip = grown * 2 >= all ? L.lost.tips.growth : few ? L.lost.tips.meet : L.lost.tips.save;
+    c.addChild(new Graphics().roundRect(-276, 54, 552, 118, 14).fill(0xe9defd));
+    const head = label(L.lost.tryHead, { size: 32, color: '#7a4fc0', font: 'Caveat', align: 'left' }); head.position.set(-254, 80);
+    const text = sprite(textTexture(tip, { size: 22, color: '#2f2147', align: 'left', wrap: 510, fit: 56 })); text.position.set(-254, 130);
+    c.addChild(head, text);
+    this.root.addChild(c);
+    return c;
   }
 
   /** Холодильник отключают от розетки, открытка во весь экран. */

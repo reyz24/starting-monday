@@ -3,11 +3,12 @@ import { Container, Graphics } from 'pixi.js';
 import { FRIDGES, MEETING_LIST, THEME_LIST } from '../core/content.ts';
 import type { Photo } from '../core/save.ts';
 import type { FridgeCode, KindCode, Lang } from '../core/types.ts';
-import { T, lang } from '../i18n/index.ts';
+import { L, T, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
 import { atlasOf, loadAtlas, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import type { Game } from './game.ts';
+import { helpSheet } from './help.ts';
 import { inRect, type Input, type Point } from './input.ts';
 import { ease, tween } from './juice.ts';
 import { photoCard, savePhoto } from './photo.ts';
@@ -26,10 +27,15 @@ export interface Host {
   changeLang(l: Lang): void;
   changed(): void;
   toTitle(): void;
-  restart(): void;
+  /** Темы, которые нужны экрану под листом. */
+  themes(): readonly string[];
+  /** Новый учебный заход с первого урока. */
+  relearn(): void;
 }
 
 let depth = 0;
+/** Открыт хоть один лист: уроки под ним ждут. */
+export const sheetOpen = (): boolean => depth > 0;
 
 /** Бумажный лист: приезжает снизу, держится на магните. */
 export class Sheet extends Scene {
@@ -48,6 +54,8 @@ export class Sheet extends Scene {
     this.page.addChild(sprite(plate(w, h, 18, '#FFFBF0', { shadow: 4 })));
     this.page.position.set(800, 460);
     const head = label(title, { size: 40, color: '#1E1B2E' }); head.y = -h / 2 + 48;
+    // На узком листе название сдвигается влево: справа кнопка «Закрыть».
+    head.x = Math.min(0, w / 2 - 192 - head.texture.width / 2);
     const magnet = sprite(cached('pin', () => paint(80, 80, 40, 36, (g) => {
       g.shadowColor = 'rgba(18,35,63,.34)'; g.shadowBlur = 14; g.shadowOffsetX = 5; g.shadowOffsetY = 12;
       g.fillStyle = '#a6324b'; g.beginPath(); g.arc(0, 4, 24, 0, 7); g.fill(); g.shadowColor = 'transparent';
@@ -82,12 +90,13 @@ export function confirm(host: Host, text: string, yes: () => void): void {
 }
 
 export function menuSheet(host: Host): void {
-  const s = new Sheet(host, T.title, 560, 620);
+  const s = new Sheet(host, T.title, 620, 720);
   const go = (f: (h: Host) => void) => (): void => { s.close(); f(host); };
-  s.at(T.menu.journal, 0, -150, 380, 68, GREEN, go(journalSheet), 28);
-  s.at(T.menu.gallery, 0, -60, 380, 68, '#9B5CF6', go(gallerySheet), 28);
-  s.at(T.menu.settings, 0, 30, 380, 68, BLUE, go(settingsSheet), 28);
-  s.at(T.menu.quit, 0, 160, 380, 68, RED, () => { s.close(); host.toTitle(); }, 28);
+  s.at(L.help.title, 0, -200, 380, 68, '#2EC4E6', go(helpSheet), 28);
+  s.at(T.menu.journal, 0, -110, 380, 68, GREEN, go(journalSheet), 28);
+  s.at(T.menu.gallery, 0, -20, 380, 68, '#9B5CF6', go(gallerySheet), 28);
+  s.at(T.menu.settings, 0, 70, 380, 68, BLUE, go(settingsSheet), 28);
+  s.at(T.menu.quit, 0, 210, 380, 68, RED, () => { s.close(); host.toTitle(); }, 28);
 }
 
 // ---------- журнал ----------

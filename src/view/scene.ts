@@ -19,6 +19,7 @@ export class Scene {
   zone(z: Zone): Zone { this.input.add(z); this.zones.add(z); return z; }
   unzone(z: Zone): void { this.input.remove(z); this.zones.delete(z); }
 
+  /** Кнопка-магнит; место в координатах поля. */
   button(text: string, x: number, y: number, w: number, h: number, color: string, z: number, f: () => void, size = 24, parent: Container = this.root): Button {
     const root = new Container();
     const face = sprite(button(text, w, h, color, size));

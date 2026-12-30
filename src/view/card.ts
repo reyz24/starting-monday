@@ -29,7 +29,7 @@ export function tagText(t: Tag): string {
     default: return T.tags[t.t];
   }
 }
-const tagTexture = (text: string) => cached(`tag|${text}`, () => {
+export const tagTexture = (text: string) => cached(`tag|${text}`, () => {
   const w = Math.max(43, widthOf(text, '900 21px Nunito') + 24);
   return paint(w + 20, 54, w / 2 + 10, 25, (g) => {
     g.shadowColor = 'rgba(18,35,63,.35)'; g.shadowBlur = 12; g.shadowOffsetX = 4; g.shadowOffsetY = 8;
@@ -48,6 +48,9 @@ const stamp = (text: string) => cached(`stamp|${text}`, () => {
 });
 
 const ENVELOPE: [number, number, number, number] = [-90, -56, 180, 118];
+
+/** Середина и размеры надписи на поле. */
+export interface Spot { x: number; y: number; w: number; h: number }
 
 export class Card {
   readonly id: number;
@@ -116,6 +119,17 @@ export class Card {
   }
   /** Середина рисунка на поле. */
   get center(): { x: number; y: number } { const b = this.box; return { x: this.x.x, y: this.y.x + (b[1] + b[3] / 2) * this.k.x }; }
+
+  /** Где на поле цифра, бирка, имя и штамп: обучение показывает на них и не должно их закрыть. */
+  get spots(): { number: Spot; tag: Spot; name: Spot; stamp: Spot | null } {
+    const k = this.k.x;
+    const spot = (s: Sprite, w: number, h: number, up = 0): Spot => ({ x: this.x.x + s.x * k, y: this.y.x + s.y * k - up * s.scale.y * k, w: w * s.scale.x * k, h: h * s.scale.y * k });
+    const n = this.number.texture.width - 58 * 0.7;
+    return {
+      number: spot(this.number, n, 48, 17), tag: spot(this.tag, this.tag.texture.width - 20, 30), name: spot(this.name, this.name.texture.width - 19, 27),
+      stamp: this.stampSprite ? { x: this.x.x + this.stampSprite.x * k, y: this.y.x + this.stampSprite.y * k, w: (this.stampSprite.texture.width - 24) * k, h: 48 * k } : null,
+    };
+  }
 
   /** Собирает карточку заново по делу: персонаж, наклейки, бирка, имя. */
   dress(s: Pick<State, 'habits'>): void {

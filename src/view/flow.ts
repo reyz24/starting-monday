@@ -1,14 +1,16 @@
 // Ход игры на экране: утро, день, ночь, воскресенье, магазин. Состояние меняется сразу, сцены его догоняют.
 import { Container } from 'pixi.js';
 import type { GameEvent } from '../core/types.ts';
-import { T } from '../i18n/index.ts';
+import { L, T, fill } from '../i18n/index.ts';
 import { atlasesFor, bakeNight, keepOnly, loadAtlas, loadRelief } from './assets.ts';
 import { sfx } from './audio.ts';
 import { BossScene } from './boss.ts';
 import type { Door } from './door.ts';
+import { popPill } from './marks.ts';
 import { Night } from './night.ts';
 import { Shop } from './shop.ts';
 import { Tutor } from './tutor.ts';
+import { goalCard, memoCard } from './cards.ts';
 import { magnetText, plate, sprite, textTexture } from './text.ts';
 import { EndScene } from './end.ts';
 import { clock, ease, forget, tween, wait } from './juice.ts';
@@ -18,7 +20,7 @@ export class Flow {
   readonly door: Door;
   private readonly scenes = new Set<Scene>();
   private readonly night: Night;
-  private readonly tutor: Tutor;
+  readonly tutor: Tutor;
   constructor(door: Door) {
     this.door = door;
     this.night = new Night(door);
@@ -51,11 +53,29 @@ export class Flow {
     const s = door.state;
     void door.cal.go(s.day, true);
     door.sync(true);
-    if (s.phase === 'morning') await this.morning(door.game.do({ t: 'startDay' }).events);
+    if (s.phase === 'morning') await this.dawn();
     else if (s.phase === 'boss') await this.sunday([]);
     else if (s.phase === 'shop') await this.shop();
     else if (s.phase === 'day') { door.sync(true); door.say('morning', true); }
     else await this.end();
+  }
+
+  /** Утро, до прихода дел: в первый понедельник – цель и ложки, во второй – памятка. */
+  private async dawn(): Promise<void> {
+    const { door } = this, { game } = door;
+    const first = game.teaching && door.state.day === 0;
+    const memo = door.state.scripted && door.state.week === 2 && door.state.day === 0 && !game.seen('card');
+    if (first || memo) {
+      door.setNight(false);
+      door.hud.set(door.state);
+      // Пока открыта карточка, сцена стоит, и нажатия идут в нее, а не в ускорение.
+      door.playing = false;
+      door.mark = 'lesson';
+      if (memo) { await memoCard(door); game.see('card'); await this.prepare(); }
+      if (first && !game.seen('goal')) { if (await goalCard(door) === 'skip') this.tutor.skip(); else game.see('goal'); }
+      if (first && game.teaching) await this.tutor.passed('spoons');
+    }
+    await this.morning(game.do({ t: 'startDay' }).events);
   }
 
   private async morning(events: GameEvent[]): Promise<void> {
@@ -73,6 +93,7 @@ export class Flow {
     const early = events.filter((e) => e.t === 'done');
     if (!early.length) door.playing = false;
     door.say('morning', true);
+    if (door.state.day === 0 && door.state.week > 1) popPill(door.signs, fill(L.captions.monday, { n: door.state.spoons }), 'good', 237, 712, 2200);
     await door.arrive(events);
     if (early.length) {
       door.hud.bump('twomin');
@@ -103,11 +124,13 @@ export class Flow {
     door.hud.set(door.state);
     sfx.setMood('day');
     const shop = this.open(new Shop(door));
+    this.tutor.shop = shop;
     const open = shop.play();
     // Под распахнутой дверцей уже новая неделя.
     void wait(520).then(() => { this.shut(before); door.sync(true); });
     await open;
     const events = door.game.do({ t: 'leaveShop' }).events;
+    this.tutor.shop = null;
     this.shut(shop);
     door.hud.faces('egg');
     void door.cal.go(0, true);
@@ -115,7 +138,7 @@ export class Flow {
     const month = events.find((e) => e.t === 'month');
     if (month?.t === 'month') await this.month(month.month);
     await this.prepare();
-    await this.morning(door.game.do({ t: 'startDay' }).events);
+    await this.dawn();
   }
 
   /** Темы месяца на месте, лишние освобождают память. */
@@ -162,7 +185,7 @@ export class Flow {
     door.setNight(false);
     void door.cal.go(0, true);
     door.sync(true);
-    await this.morning(door.game.do({ t: 'startDay' }).events);
+    await this.dawn();
   }
 
   private async sleep(): Promise<void> {
@@ -170,6 +193,7 @@ export class Flow {
     door.playing = true;
     const night = door.game.do({ t: 'endDay' }).events;
     const next = door.game.do({ t: 'startDay' }).events;
+    this.tutor.tonight(night);
     sfx.setMood('night');
     await this.night.play(night);
     clock.boost = 1;

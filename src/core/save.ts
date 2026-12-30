@@ -17,11 +17,13 @@ export interface Meta {
   fridge: FridgeCode;
   runs: number;
   wins: number;
+  /** Что обучение уже показало: ключи уроков и подсказок, goal, spoons, card, skip. */
+  lessons: string[];
   settings: Settings;
 }
 
 export const newMeta = (): Meta => ({
-  journal: [], gallery: [], fridges: ['yours'], fridge: 'yours', runs: 0, wins: 0,
+  journal: [], gallery: [], fridges: ['yours'], fridge: 'yours', runs: 0, wins: 0, lessons: [],
   settings: { sound: 0.8, music: 0.6, calm: false, still: null, lang: null },
 });
 
@@ -74,6 +76,7 @@ export function decodeMeta(text: string | null): Meta {
   if (typeof x.fridge === 'string' && m.fridges.includes(x.fridge as FridgeCode)) m.fridge = x.fridge as FridgeCode;
   if (isInt(x.runs)) m.runs = x.runs;
   if (isInt(x.wins)) m.wins = x.wins;
+  if (listOf(x.lessons, (k) => typeof k === 'string')) m.lessons = [...new Set(x.lessons as string[])];
   if (isObj(x.settings)) {
     const s = x.settings;
     const vol = (v: unknown, d: number): number => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);

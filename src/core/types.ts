@@ -58,6 +58,18 @@ export interface RunStats {
   postponed: number;
   bosses: number;
   best: { power: number; week: number; codes: KindCode[] } | null;
+  /** Воскресенья, где босс забрал нервы. В старых сохранениях поля нет. */
+  bites?: Bite[];
+}
+export interface Bite {
+  week: number;
+  /** Сила босса утром и сколько ударов сделано. */
+  power: number;
+  hits: number;
+  /** Сколько нервов ушло на самом деле. */
+  lost: number;
+  /** Сколько силы дали дела, которые растут. */
+  grown: number;
 }
 
 export interface State {

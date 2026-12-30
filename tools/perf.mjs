@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 const { chromium } = await import('@playwright/test');
 const { newRun } = await import('../src/core/rules.ts');
 const { encodeRun, encodeMeta, newMeta } = await import('../src/core/save.ts');
+const { ALL_LESSONS } = await import('../src/core/firstWeek.ts');
 
 const PORT = 4180, url = process.argv[2] ?? `http://localhost:${PORT}/`;
 const server = process.argv[2] ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -22,7 +23,7 @@ let memory = 0, heap = 0;
 async function scene(name, state, act) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(([r, m]) => { localStorage.setItem('starting-monday/run', r); localStorage.setItem('starting-monday/meta', m); }, [encodeRun({ state, checkpoint: state }), encodeMeta({ ...newMeta(), runs: 1 })]);
+  await page.addInitScript(([r, m]) => { localStorage.setItem('starting-monday/run', r); localStorage.setItem('starting-monday/meta', m); }, [encodeRun({ state, checkpoint: state }), encodeMeta({ ...newMeta(), runs: 1, lessons: ALL_LESSONS })]);
   await page.bringToFront();
   await page.goto(`${url}?debug=1&go=1`);
   await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.scene !== 'title');
@@ -60,6 +61,14 @@ try {
   await scene('ночь со встречами', night, async (page) => { const q = await at(page, 1516, 800); await page.mouse.click(q.x, q.y); await page.waitForTimeout(6000); });
   await scene('бой: удержание, 110 мс на удар', boss, async (page) => { const q = await at(page, 836, 470); await page.mouse.move(q.x, q.y); await page.mouse.down(); await page.waitForTimeout(5000); await page.mouse.up(); });
 
+  // Лист грузит чужие темы и должен их вернуть: память после него входит в общий предел.
+  await scene('лист «Как играть», все вкладки', door, async (page) => {
+    const click = async (x, y) => { const q = await at(page, x, y); await page.mouse.click(q.x, q.y); await page.waitForTimeout(1300); };
+    await click(1566, 52);
+    for (const i of [1, 2, 3, 0]) await click(800 + (i - 1.5) * 342, 161);
+    await click(1410, 95);
+  });
+
   // Первая загрузка по каналу 10 Мбит/с в чистом профиле.
   const fresh = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const page = await fresh.newPage();
@@ -75,7 +84,7 @@ try {
   const first = Date.now() - t, firstBytes = bytes;
   const start = await at(page, 800, 520);
   await page.mouse.click(start.x, start.y);
-  await page.waitForFunction(() => window.__sm.scene === 'day', null, { timeout: 30000 });
+  await page.waitForFunction(() => ['lesson', 'day'].includes(window.__sm.scene), null, { timeout: 30000 });
   const play = Date.now() - t, playBytes = bytes;
   await page.waitForFunction(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('-n.webp')).length >= 8, null, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -83,7 +92,7 @@ try {
   await fresh.close();
 
   const ru = (x, d = 1) => x.toFixed(d).replace('.', ',');
-  const ok = rows.every((r) => r.median >= 50 && r.p95 <= 33) && memory <= 250 && first <= 3000 && playBytes <= 2.5 * 1048576 && allBytes <= 7 * 1048576 && !foreign.length && !errors.length;
+  const ok = rows.every((r) => r.name.startsWith('лист') || (r.median >= 50 && r.p95 <= 33)) && memory <= 250 && first <= 3000 && playBytes <= 2.5 * 1048576 && allBytes <= 7 * 1048576 && !foreign.length && !errors.length;
   const text = `# Скорость
 
 Команда: \`npm run perf\`. Видимое окно настоящего Chrome ${browser.version()}, 1366×768, процессор замедлен в 4 раза. Адрес: ${process.argv[2] ? url : 'сборка на этом компьютере'}.
@@ -92,14 +101,14 @@ try {
 | --- | --- | --- | --- | --- |
 ${rows.map((r) => `| ${r.name} | ${ru(r.median, 0)} | ${ru(r.p95)} | ${ru(r.worst, 0)} | ${r.n} |`).join('\n')}
 
-Цель: медиана не ниже 50, 95 % кадров не дольше 33 мс.
+Цель игровых сцен: медиана не ниже 50, 95 % кадров не дольше 33 мс. Лист здесь ради памяти: он догружает темы, и в момент загрузки кадры длиннее.
 
 | Что | Получилось | Цель |
 | --- | --- | --- |
 | Память процесса страницы, МБ | ${ru(memory, 0)} | до 250 |
 | Из них куча JavaScript, МБ | ${ru(heap, 0)} | – |
 | Первый щелчок возможен, с, канал 10 Мбит/с | ${ru(first / 1000)} | до 3 |
-| Первый день на экране, с, если сразу нажать «Начать» | ${ru(play / 1000)} | – |
+| Первая карточка обучения на экране, с, если сразу нажать «Начать» | ${ru(play / 1000)} | – |
 | Скачано до первого щелчка, МБ | ${ru(firstBytes / 1048576, 2)} | – |
 | Скачано до первого дня, МБ | ${ru(playBytes / 1048576, 2)} | до 2,5 |
 | Скачано всего, МБ | ${ru(allBytes / 1048576, 2)} | до 7 |

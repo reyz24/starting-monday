@@ -1,14 +1,16 @@
 // Ночь: темнота, рост по клеткам, встречи под лампой морозилки.
 import { Container, Matrix, type Sprite } from 'pixi.js';
 import type { GameEvent } from '../core/types.ts';
-import { T, lang } from '../i18n/index.ts';
+import { L, T, lang } from '../i18n/index.ts';
+import { tagOf } from '../core/preview.ts';
 import { problemName } from '../core/names.ts';
 import { Actor } from './actor.ts';
 import { ui } from './assets.ts';
 import { sfx } from './audio.ts';
-import { themeColors, type Card } from './card.ts';
+import { tagText, tagTexture, themeColors, type Card } from './card.ts';
 import type { Door } from './door.ts';
 import { clamp, clock, ease, onFrame, rand, shake, tween, wait } from './juice.ts';
+import { pill } from './marks.ts';
 import { magnetText, ribbon, sprite, tape } from './text.ts';
 
 type Of<K extends GameEvent['t']> = Extract<GameEvent, { t: K }>;
@@ -80,6 +82,7 @@ export class Night {
     if (!('id' in e) || e.id === undefined) return;
     const c = door.cards.get(e.id);
     if (!c) return;
+    if ((e.t === 'grow' || e.t === 'melt' || e.t === 'boom') && !c.hidden) this.because(c);
     switch (e.t) {
       case 'grow': c.setPower(e.to, door.state, door.fx); c.actor?.squish(1.18); sfx.play('grow', e.to); break;
       case 'melt': c.setPower(e.to, door.state, door.fx); c.actor?.squish(0.8); sfx.play('melt', e.to); break;
@@ -107,6 +110,19 @@ export class Night {
         break;
       }
     }
+  }
+
+  /** У цифры выскакивает бирка: видно, почему она меняется. */
+  private because(c: Card): void {
+    const { door } = this;
+    const s = sprite(tagTexture(tagText(tagOf(door.state, c.p))));
+    const at = c.spots.number;
+    door.over.addChild(s);
+    const x = at.x + 4, y = at.y - 34;
+    void tween(200, (k) => { if (!s.destroyed) { s.scale.set(1.45 * k); s.position.set(x, y + 16 * (1 - k)); } }, ease.back)
+      .then(() => wait(420))
+      .then(() => tween(160, (k) => { if (!s.destroyed) { s.alpha = 1 - k; s.y = y - 14 * k; } }))
+      .then(() => { if (!s.destroyed) s.destroy(); });
   }
 
   private async vanish(c: Card): Promise<void> {
@@ -188,6 +204,7 @@ export class Night {
     const { door } = this;
     const a = door.cards.get(m.first.id), b = door.cards.get(m.second.id);
     if (!a || !b) return;
+    door.meeting = m.key;
     // Первый раз сценка длится 2,6 с, знакомая – 0,9 с.
     const slow = m.isNew ? 1 : 0.35;
     const ms = (n: number): number => n * slow;
@@ -201,6 +218,12 @@ export class Night {
     strip.position.set(clamp(cx, 570, 1030), 742); strip.rotation = -0.02;
     door.over.addChild(strip);
     void tween(ms(220), (k) => { strip.scale.set(0.2 + 0.8 * k, k); }, ease.back);
+
+    // Шутка не всегда говорит, чем кончилось: исход – ярлыком под лентой.
+    const end = pill(L.outcome[m.outcome], m.outcome === 'C' || m.outcome === 'G' ? 'good' : 'bad');
+    end.position.set(strip.x + 6, 800); end.scale.set(0);
+    door.over.addChild(end);
+    void wait(m.isNew ? 900 : 300).then(() => tween(140, (k) => { if (!end.destroyed) end.scale.set(k); }, ease.back));
 
     // Пара выходит на свет.
     const tea = m.key === 'mom+dentist';
@@ -254,7 +277,7 @@ export class Night {
       await gone;
       for (const g of guests) g.root.destroy({ children: true });
       for (const c of pair) door.removeCard(c);
-      await this.endMeet(strip, ms(160));
+      await this.endMeet(strip, end, ms(160));
       return;
     }
 
@@ -308,12 +331,13 @@ export class Night {
     a.vinyl = false; a.actor?.setNight(true);
     door.cardLayer.addChild(a.root);
     a.place(a.slot);
-    await this.endMeet(strip, ms(260));
+    await this.endMeet(strip, end, ms(260));
   }
 
-  private async endMeet(strip: Sprite, ms: number): Promise<void> {
-    await tween(Math.max(60, ms), (k) => { strip.alpha = 1 - k; strip.y = 742 + 20 * k; });
-    strip.destroy();
+  private async endMeet(strip: Sprite, end: Sprite, ms: number): Promise<void> {
+    await tween(Math.max(60, ms), (k) => { strip.alpha = end.alpha = 1 - k; strip.y = 742 + 20 * k; });
+    strip.destroy(); end.destroy();
+    this.door.meeting = '';
     this.stage.removeChildren().forEach((c) => c.destroy({ children: true }));
   }
 

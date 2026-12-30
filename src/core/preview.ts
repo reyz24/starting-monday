@@ -1,6 +1,6 @@
 // Прогноз для подсказок: сила к утру каждого дня и знакомые в клетке. Встречи в силу не входят.
 import { KINDS, SUNDAY, findMeeting } from './content.ts';
-import { has } from './items.ts';
+import { BRUNCH_HITS, has, hitsLeft } from './items.ts';
 import { ageOne, canMove, findProblem } from './rules.ts';
 import type { MeetingOutcome, Problem, State } from './types.ts';
 
@@ -40,6 +40,28 @@ export function forecast(s: State, id: number): DayForecast[] {
       }
     }
     out.push({ day, allowed: day === from || !canMove(s, p, from, day), power: hidden ? null : alive ? ghost.power : 0, pair, withId });
+  }
+  return out;
+}
+
+export interface SundayForecast {
+  /** Сила босса к утру воскресенья, без конвертов и без встреч. */
+  power: number;
+  envelope: boolean;
+  /** Там лежат знакомые: ночью сила может измениться. */
+  friends: boolean;
+  /** Сколько ударов будет у игрока. */
+  hits: number;
+}
+
+/** Что ждет в воскресенье, если больше ничего не трогать: каждое дело доживает теми же правилами ночи. */
+export function sundayForecast(s: State): SundayForecast {
+  const out = { power: 0, envelope: false, friends: false, hits: hitsLeft(s) + (has(s, 'brunch') ? BRUNCH_HITS : 0) };
+  for (const p of s.cells[SUNDAY]!) {
+    const f = forecast(s, p.id).at(-1);
+    if (!f) continue;
+    if (f.power === null) out.envelope = true; else out.power += f.power;
+    if (f.pair) out.friends = true;
   }
   return out;
 }

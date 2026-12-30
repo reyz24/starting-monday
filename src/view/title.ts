@@ -1,11 +1,12 @@
 // Начало: закрытая дверца, хромированная надпись, красный магнит «Начать».
 import { Container, Graphics, Sprite } from 'pixi.js';
 import type { KindCode } from '../core/types.ts';
-import { T, lang } from '../i18n/index.ts';
+import { L, T, lang } from '../i18n/index.ts';
 import { Actor, shadowOf } from './actor.ts';
 import { atlasOf, isLoaded, piece, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import { clock, ease, onFrame, tween } from './juice.ts';
+import { helpSheet } from './help.ts';
 import { BLUE, GREEN, RED, Scene } from './scene.ts';
 import { confirm, fridgeSheet, gallerySheet, journalSheet, settingsSheet, type Host } from './sheets.ts';
 import { chromeText, label, sprite } from './text.ts';
@@ -52,12 +53,14 @@ export class Title extends Scene {
 
     const y = 702;
     const items: [string, string, () => void][] = [
+      [L.help.title, '#2EC4E6', () => helpSheet(host)],
       [T.menu.journal, GREEN, () => journalSheet(host)], [T.menu.gallery, '#9B5CF6', () => gallerySheet(host)], [T.menu.settings, BLUE, () => settingsSheet(host)],
     ];
     // Выбор холодильника появляется, когда есть из чего выбирать.
-    if (game.meta.fridges.length > 1 || game.meta.runs > 0) items.unshift([T.menu.fridges, '#FF8A3D', () => fridgeSheet(host)]);
-    const w = 176;
-    items.forEach(([t, c, f], i) => this.button(t, 800 + (i - (items.length - 1) / 2) * (w + 14), y, w, 58, c, 10, f, 22));
+    if (game.meta.fridges.length > 1 || game.meta.runs > 0) items.splice(1, 0, [T.menu.fridges, '#FF8A3D', () => fridgeSheet(host)]);
+    // Пять кнопок стоят теснее, иначе крайняя наезжает на Стоматолога.
+    const w = items.length > 4 ? 156 : 176, step = items.length > 4 ? 166 : 190;
+    items.forEach(([t, c, f], i) => this.button(t, 800 + (i - (items.length - 1) / 2) * step, y, w, 58, c, 10, f, 22));
     this.button(lang === 'ru' ? 'EN' : 'RU', 1500, 80, 92, 58, BLUE, 10, () => { const l = lang === 'ru' ? 'en' : 'ru'; game.meta.settings.lang = l; game.saveMeta(); host.changeLang(l); }, 24);
     if (game.meta.wins) { const n = label(`★ ${game.meta.wins}`, { size: 30, color: '#ffffff' }); n.position.set(110, 84); this.root.addChild(n); }
     this.offs.push(onFrame((dt) => this.update(dt)));

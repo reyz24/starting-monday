@@ -33,16 +33,22 @@ jobs:
       matrix:
         # Видеокарты здесь нет, рисует процессор: делим тесты на части, чтобы шли одновременно, по одному на машину.
         part:
-          - --project=chromium --shard=1/10
-          - --project=chromium --shard=2/10
-          - --project=chromium --shard=3/10
-          - --project=chromium --shard=4/10
-          - --project=chromium --shard=5/10
-          - --project=chromium --shard=6/10
-          - --project=chromium --shard=7/10
-          - --project=chromium --shard=8/10
-          - --project=chromium --shard=9/10
-          - --project=chromium --shard=10/10
+          - --project=chromium --shard=1/16
+          - --project=chromium --shard=2/16
+          - --project=chromium --shard=3/16
+          - --project=chromium --shard=4/16
+          - --project=chromium --shard=5/16
+          - --project=chromium --shard=6/16
+          - --project=chromium --shard=7/16
+          - --project=chromium --shard=8/16
+          - --project=chromium --shard=9/16
+          - --project=chromium --shard=10/16
+          - --project=chromium --shard=11/16
+          - --project=chromium --shard=12/16
+          - --project=chromium --shard=13/16
+          - --project=chromium --shard=14/16
+          - --project=chromium --shard=15/16
+          - --project=chromium --shard=16/16
           - --project=chromium-week --shard=1/3
           - --project=chromium-week --shard=2/3
           - --project=chromium-week --shard=3/3

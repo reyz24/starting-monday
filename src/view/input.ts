@@ -21,6 +21,8 @@ export interface Zone {
   /** Срабатывает сразу при нажатии и повторяется при удержании каждые holdMs. */
   press?(at: Point): void;
   holdMs?: number;
+  /** Долгое нажатие пальцем: вместо щелчка. */
+  long?(at: Point): void;
   drag?: Drag;
   hover?(on: boolean): void;
 }
@@ -37,8 +39,10 @@ export class Input {
   onFirst: (() => void) | null = null;
   /** Перехватывает любое нажатие, например чтобы ускорить ночь. */
   intercept: ((at: Point) => boolean) | null = null;
+  /** Узнает о каждом нажатии, куда бы оно ни пришлось. */
+  onDown: (() => void) | null = null;
   private zones = new Set<Zone>();
-  private active: { id: number; zone: Zone | null; from: Point; client: Point; dragging: boolean; limit: number; timer: number } | null = null;
+  private active: { id: number; zone: Zone | null; from: Point; client: Point; dragging: boolean; limit: number; timer: number; long: number; longed: boolean } | null = null;
   private hovered: Zone | null = null;
   private readonly stage: Stage;
 
@@ -71,7 +75,7 @@ export class Input {
     const a = this.active;
     if (!a) return;
     this.active = null;
-    clearInterval(a.timer);
+    clearInterval(a.timer); clearTimeout(a.long);
     if (a.dragging) a.zone?.drag?.cancel();
   }
 
@@ -92,14 +96,16 @@ export class Input {
     const p = this.point(e);
     Object.assign(this.pointer, p);
     if (!this.touched) { this.touched = true; this.onFirst?.(); }
+    this.onDown?.();
     if (this.intercept?.(p)) return;
     try { this.stage.app.canvas.setPointerCapture(e.pointerId); } catch { /* указатель уже отпущен */ }
     const zone = this.find(p);
     const a = {
       id: e.pointerId, zone, from: p, client: { x: e.clientX, y: e.clientY }, dragging: false,
-      limit: e.pointerType === 'mouse' ? THRESHOLD.mouse : THRESHOLD.touch, timer: 0,
+      limit: e.pointerType === 'mouse' ? THRESHOLD.mouse : THRESHOLD.touch, timer: 0, long: 0, longed: false,
     };
     this.active = a;
+    if (zone?.long && e.pointerType !== 'mouse') a.long = window.setTimeout(() => { if (this.active === a && a.zone && !a.dragging) { a.longed = true; a.zone.long?.(this.pointer); } }, 450);
     if (zone?.press) {
       if (zone.holdMs) a.timer = window.setInterval(() => { if (this.active === a && a.zone) a.zone.press?.(this.pointer); }, zone.holdMs);
       zone.press(p);
@@ -128,9 +134,9 @@ export class Input {
     const p = this.point(e);
     Object.assign(this.pointer, p);
     this.active = null;
-    clearInterval(a.timer);
+    clearInterval(a.timer); clearTimeout(a.long);
     if (a.dragging) a.zone!.drag!.drop(p);
-    else if (a.zone?.tap && a.zone.hit(p.x, p.y)) a.zone.tap(p);
+    else if (!a.longed && a.zone?.tap && a.zone.hit(p.x, p.y)) a.zone.tap(p);
     this.hover(e.pointerType === 'mouse' ? this.find(p) : null);
   }
 

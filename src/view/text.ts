@@ -2,7 +2,7 @@
 import { CanvasSource, Sprite, Texture } from 'pixi.js';
 
 const RES = 2;
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
 export function mix(a: string, b: string, k: number): string {
   const p = (s: string): number[] => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
@@ -25,7 +25,10 @@ export function paint(w: number, h: number, ox: number, oy: number, draw: (g: Ct
 }
 const cache = new Map<string, Texture>();
 /** Все надписи, которые рисовались: тест ищет в них чужой язык. */
-export const drawnTexts = (): string[] => [...cache.keys()];
+export const drawnTexts = (): string[] => [...cache.keys(), ...drawn];
+const drawn = new Set<string>();
+/** Большая картинка на один показ: в кэш не попадает, хозяин освобождает ее сам. */
+export function once(key: string, make: () => Texture): Texture { drawn.add(key); return make(); }
 export function cached(key: string, make: () => Texture): Texture {
   let t = cache.get(key);
   if (!t) cache.set(key, (t = make()));
@@ -39,11 +42,11 @@ export function sprite(t: Texture): Sprite {
 
 const ruler = document.createElement('canvas').getContext('2d')!;
 export function widthOf(text: string, font: string): number { ruler.font = font; return ruler.measureText(text).width; }
-const shadow = (g: Ctx, dx: number, dy: number, blur: number, color: string): void => {
+export const shadow = (g: Ctx, dx: number, dy: number, blur: number, color: string): void => {
   // Тень холста не слушается масштаба, поэтому множим сами.
   g.shadowOffsetX = dx * RES; g.shadowOffsetY = dy * RES; g.shadowBlur = blur * RES * 2; g.shadowColor = color;
 };
-const noShadow = (g: Ctx): void => { g.shadowColor = 'transparent'; };
+export const noShadow = (g: Ctx): void => { g.shadowColor = 'transparent'; };
 
 /** Магнитные буквы и цифры: толщина, тело, светлая середина, блик, по желанию белая кайма. */
 export function magnetText(text: string, size: number, color: string, rim = true): Texture {
@@ -225,8 +228,8 @@ export function tape(w: number, h: number, text = ''): Texture {
 }
 
 /** Бумажная лента с репликой встречи. */
-export function ribbon(text: string): Texture {
-  return cached(`r|${text}`, () => {
+export function ribbon(text: string, keep = true): Texture {
+  return (keep ? cached : once)(`r|${text}`, () => {
     const font = '700 34px Caveat';
     const w = Math.min(1100, Math.max(360, widthOf(text, font) + 70)), h = 74;
     return paint(w + 50, h + 40, w / 2 + 25, h / 2 + 14, (g) => {

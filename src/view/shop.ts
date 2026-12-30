@@ -27,6 +27,10 @@ export class Shop extends Scene {
   private asking: Scene | null = null;
   private reroll!: Button;
   private leave: () => void = () => {};
+  /** Записка магазина: молчит, пока говорит урок. */
+  readonly note = new Container();
+  /** Таблички полок: на них показывает урок. */
+  readonly plates: { x: number; y: number; w: number }[] = [];
   private readonly noteText = sprite(textTexture('', { size: 31, color: '#3a2b52', font: 'Caveat' }));
 
   constructor(door: Door) { super(door.input); this.door = door; }
@@ -44,7 +48,7 @@ export class Shop extends Scene {
     // Купоны, записка, таблички полок.
     [[94, 92, -0.17], [102, 84, 0.05]].forEach(([x, y, r]) => { const c = ui('coupon'); c.position.set(x!, y!); c.rotation = r!; c.scale.set(c.scale.x * 1.15); this.root.addChild(c); });
     this.coupons.position.set(174, 120); this.coupons.rotation = 0.1;
-    const note = new Container(); note.position.set(1418, 128); note.rotation = -0.05;
+    const { note } = this; note.position.set(1418, 128); note.rotation = -0.05;
     const paper = ui('note'); paper.scale.set(paper.scale.x, paper.scale.y * 0.84); note.addChild(paper, this.noteText);
     this.root.addChild(this.coupons, note);
     this.say(T.shop.note);
@@ -52,6 +56,7 @@ export class Shop extends Scene {
       const t = label(text, { size: 23, color: '#ffffff' });
       const w = Math.max(84, t.texture.width + 14);
       const p = sprite(plate(Math.round(w), 40, 10, '#1d7f9a'));
+      this.plates.push({ x: 118 + w / 2, y, w });
       p.position.set(118 + w / 2, y); t.position.copyFrom(p.position);
       this.root.addChild(p, t);
     }

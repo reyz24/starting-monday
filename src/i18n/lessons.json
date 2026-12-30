@@ -1,0 +1,648 @@
+{
+ "ru": {
+  "lessons": {
+   "goal": {
+    "title": "Привет. Я твой холодильник.",
+    "winHead": "Победа",
+    "win": "дожить до отпуска.\nДо него {weeks} {weeks:неделя|недели|недель}.",
+    "loseHead": "Поражение",
+    "lose": "кончились нервы.\nСейчас их {nerves}.",
+    "voice": "Дела приходят каждый день.",
+    "button": "Понятно",
+    "skip": "Пропустить обучение"
+   },
+   "spoons": {
+    "main": "Ложки – это твоя энергия. Их {n} на всю неделю.",
+    "voice": "Я все меряю ложками."
+   },
+   "hit": {
+    "main": "Это дело. Цифра – сколько ложек оно стоит. Нажми на него.",
+    "voice": "Посуда стоит одну ложку. И стоит с четверга."
+   },
+   "why": {
+    "main": "Осталось {left} {left:ложка|ложки|ложек}. А дел за неделю придет еще на {need}.",
+    "voice": "На все не хватит. Будем откладывать – с умом."
+   },
+   "tomorrow": {
+    "main": "Откладывать бесплатно. Перетащи стоматолога на вторник.",
+    "voice": "Завтра придет его знакомая. Увидишь.",
+    "caption": "таким он станет, если ждать"
+   },
+   "sleep": {
+    "main": "Сегодня пусто, день закончен. Нажми выключатель.",
+    "voice": "Спи. Они не спят."
+   },
+   "grew": {
+    "main": "Был 2, стал 4. Бирка [×2]: каждую ночь он удваивается.",
+    "voice": "Бирка всегда говорит, что дело сделает ночью."
+   },
+   "meet": {
+    "main": "Мама и стоматолог знакомы. Положи обоих на среду.",
+    "voice": "Знакомых своди в один день."
+   },
+   "meetSecond": {
+    "main": "Теперь второго туда же.",
+    "voice": ""
+   },
+   "watch": {
+    "main": "Гаси свет и смотри.",
+    "voice": ""
+   },
+   "free": {
+    "main": "Оба ушли сами. Ложек потрачено: ноль.",
+    "voice": "Вот это и есть «с умом»."
+   },
+   "urgent": {
+    "main": "Бирка [уйдет: 2]: через две ночи исчезнет само. Отложи на пятницу.",
+    "voice": "Срочное терпит. Проверено."
+   },
+   "gym": {
+    "main": "Бирка [ждет]: не растет. Такие клади на воскресенье.",
+    "voice": "Абонемент привык ждать."
+   },
+   "boss": {
+    "main": "Все, что лежит в воскресенье, склеится в одного босса. Пока он на {boss}.",
+    "voice": "Удар по боссу – купон. Купоны – это деньги."
+   },
+   "rent": {
+    "main": "Бирка [+1]: завтра будет дороже. Ложки есть – бей сейчас.",
+    "voice": "Растущих бей сразу."
+   },
+   "router": {
+    "main": "Бирка [–1]: он сам слабеет. Куда его – решать тебе.",
+    "voice": "Полежит – подешевеет."
+   },
+   "guests": {
+    "main": "Завтра босс. С гостями он станет {boss}, а ложек у тебя {spoons}.",
+    "enough": "Хватит. Клади.",
+    "exact": "Впритык. Но хватит.",
+    "short": "Не хватит. Сейчас скажу, чем это грозит."
+   },
+   "nerves": {
+    "main": "Не хватит ложек на босса – он заберет нервы. По одному за каждую недостающую.",
+    "voice": "Так и проигрывают. Береги ложки к воскресенью."
+   },
+   "fight": {
+    "main": "Вот все, что ты отложил. Нажимай на него или держи.",
+    "voice": "Один удар – одна ложка и один купон."
+   },
+   "shop": {
+    "main": "Привычки сверху работают всегда. Еда снизу – на один раз.",
+    "voice": "Плати купонами. Бери, что нравится."
+   },
+   "next": "Дальше"
+  },
+  "card": {
+   "title": "Дальше без меня. Вот памятка",
+   "rows": [
+    {
+     "head": "Растет",
+     "text": "Бей сразу: завтра будет дороже."
+    },
+    {
+     "head": "Уходит само",
+     "text": "Отложи подальше и забудь."
+    },
+    {
+     "head": "Ждет",
+     "text": "На воскресенье: там за удар дают купон."
+    },
+    {
+     "head": "Знакомы",
+     "text": "В один день: чаще всего уходят оба."
+    }
+   ],
+   "voice": "Теперь ложек {n}, а дела каждый раз новые. Памятка живет под знаком [?].",
+   "button": "Играть"
+  },
+  "tips": {
+   "boom": "Фитиль: через {n} {n:ночь|ночи|ночей} станет на 5 сильнее. Успей раньше.",
+   "gift": "Не бей. Дождись: уйдет само и оставит подарок.",
+   "noSpoons": "Ложки кончились до понедельника. Откладывать можно и без них.",
+   "short": "Босс уже {boss}, а ложек {spoons}. Не хватит {n} – минус {bite} {bite:нерв|нерва|нервов}.",
+   "split": "Добивать не обязательно: сбей пару единиц, а остаток отложи.",
+   "undo": "Передумал? До ночи его можно взять обратно.",
+   "question": "[?] – там лежит знакомый. Чем кончится, увидишь ночью.",
+   "known": "Эту пару ты уже видел. Значок покажет, чем кончится.",
+   "glued": "Склеились. Знакомства бывают и вредные. Я записал в журнал.",
+   "eaten": "Один съел другого и подрос. Я записал в журнал.",
+   "food": "Еда ждет здесь. Нажми, когда станет туго.",
+   "lastFood": "Ложки кончились, но наверху есть еда. Нажми на нее.",
+   "habit": "Привычка работает сама. Наведи – напомню, что делает.",
+   "stamp": "Штамп «СРОЧНО»: отложить можно только на завтра.",
+   "envelope": "Кто внутри, увидишь после первого удара или первой ночи.",
+   "lowNerves": "Нервов мало. Пустое воскресенье вернет 2."
+  },
+  "refuse": {
+   "noSpoons": "Ложек нет. Отложи",
+   "notEmpty": "Сначала разбери сегодня",
+   "full": "Тут уже {n}, больше не влезет",
+   "urgent": "Срочное – только на завтра",
+   "notToday": "Уже отложено. Тронешь в свой день",
+   "badDay": "Этот день прошел",
+   "nervesFull": "Нервы и так целы",
+   "iced": "Уже во льду",
+   "tutor": "Сначала то, что в записке"
+  },
+  "captions": {
+   "energy": "энергия",
+   "nerves": "нервы: {n}",
+   "coupons": "купоны",
+   "habits": "привычки",
+   "food": "еда",
+   "monday": "новая неделя: {n} {n:ложка|ложки|ложек}"
+  },
+  "forecast": {
+   "enough": "ложек хватит",
+   "exact": "впритык",
+   "short": "не хватит: {n}"
+  },
+  "hover": {
+   "spoons": [
+    "Ложки – энергия",
+    "Один удар – одна ложка. Новые выдам в понедельник."
+   ],
+   "nerves": [
+    "Нервы",
+    "Их забирает недобитый босс. Кончатся – конец игры."
+   ],
+   "coupons": [
+    "Купоны – деньги",
+    "Один за удар по боссу. Тратятся в воскресенье вечером."
+   ],
+   "goal": [
+    "Цель",
+    "Переживи 12 воскресений – и в отпуск."
+   ],
+   "boss": [
+    "Босс воскресенья",
+    "Сила всех, кто там лежит, к утру воскресенья. Знак «?» – там знакомые, ночью может измениться."
+   ],
+   "habitSlot": [
+    "Место для привычки",
+    "Работает всегда. Покупается в воскресенье вечером."
+   ],
+   "foodSlot": [
+    "Место для еды",
+    "На один раз. Покупается в воскресенье вечером."
+   ],
+   "card": "{n} {n:ложка|ложки|ложек}",
+   "friends": "Знакомы: {who}.",
+   "noFriends": "Знакомых пока не нашли.",
+   "now": {
+    "leaves": "исчезнет через {n} {n:ночь|ночи|ночей}",
+    "boom": "через {n} {n:ночь|ночи|ночей} +5, потом не растет",
+    "gift": "уйдет через {n} {n:ночь|ночи|ночей} и оставит подарок",
+    "minus": "слабеет на {n} за ночь",
+    "iced": "не меняется до воскресенья"
+   }
+  },
+  "natures": {
+   "plus1": [
+    "+1",
+    "растет на 1 за ночь",
+    "Бей сразу"
+   ],
+   "plus2": [
+    "+2",
+    "растет на 2 за ночь",
+    "Бей первым"
+   ],
+   "double": [
+    "×2",
+    "удваивается каждую ночь",
+    "Бей первым или сведи со знакомым"
+   ],
+   "flat": [
+    "ждет",
+    "не меняется",
+    "На воскресенье, за купоны"
+   ],
+   "minus1": [
+    "–1",
+    "слабеет на 1 за ночь",
+    "Отложи подальше"
+   ],
+   "gone2": [
+    "уйдет: 2",
+    "исчезнет через 2 ночи",
+    "Отложи на два дня"
+   ],
+   "bomb3": [
+    "бах: 3",
+    "на третью ночь +5, потом не растет",
+    "Бей до взрыва"
+   ],
+   "gift": [
+    "подарок: 2",
+    "сам уйдет и оставит нерв или купоны",
+    "Не бей, дождись"
+   ]
+  },
+  "help": {
+   "title": "Как играть",
+   "tabs": [
+    "Памятка",
+    "Что где",
+    "Бирки",
+    "Босс и встречи"
+   ],
+   "win": "Победа: пережить 12 воскресений.",
+   "lose": "Поражение: кончились нервы.",
+   "map": [
+    "Ложки: энергия на неделю",
+    "Нервы: кончатся – конец игры",
+    "Купоны: деньги на холодильник",
+    "Привычки: работают всегда",
+    "Еда: на один раз",
+    "Цель: дожить до отпуска",
+    "Цифра: сколько ложек стоит",
+    "Бирка: что будет ночью",
+    "Босс: сумма воскресенья",
+    "Выключатель: закончить день"
+   ],
+   "natureHeads": [
+    "Бирка",
+    "Что будет",
+    "Что делать"
+   ],
+   "bossTitle": "Сколько нервов заберет босс",
+   "bossMath": [
+    "босс",
+    "ложки",
+    "не хватило",
+    "минус {n} {n:нерв|нерва|нервов}"
+   ],
+   "bossRule": "Не больше 5 за раз. Не добил – купонов половина. Пустое воскресенье: +2 нерва.",
+   "meetTitle": "Знакомые в одном дне: что бывает ночью",
+   "meet": [
+    [
+     "door",
+     "Уходят оба"
+    ],
+    [
+     "gift",
+     "Уходят оба и дают 3 купона"
+    ],
+    [
+     "teeth",
+     "Один съедает другого: +1"
+    ],
+    [
+     "tapeRoll",
+     "Склеиваются: сила вместе и +1"
+    ]
+   ],
+   "again": "Пройти обучение заново",
+   "againAsk": "Текущий заход пропадет. Начать обучение?"
+  },
+  "outcome": {
+   "C": "ушли оба",
+   "G": "ушли оба, +3 купона",
+   "E": "один съел другого: +1",
+   "M": "склеились: +1"
+  },
+  "sunday": {
+   "won": "Босс упал. Купонов +{n}, нервы целы.",
+   "lost": "Не хватило ложек: {n}. Минус {bite} {bite:нерв|нерва|нервов}.",
+   "safe": "Не хватило ложек: {n}, но нервы целы.",
+   "giveUp": "Сдаться: минус {bite} {bite:нерв|нерва|нервов}",
+   "giveUpLast": "Сдаться: нервы кончатся"
+  },
+  "lost": {
+   "title": "Куда ушли нервы",
+   "row": "Неделя {week}: босс {boss}, ложек {spoons}",
+   "tryHead": "Попробуй так",
+   "retry": "продолжить с начала месяца",
+   "fresh": "новая игра с первой недели",
+   "tips": {
+    "growth": "Растущие дела бей в первый же день. На второй они уже дороже.",
+    "meet": "Своди знакомых в один день: многие уходят бесплатно.",
+    "save": "Каждый день сверяй ложки с боссом. К субботе должно хватать."
+   }
+  }
+ },
+ "en": {
+  "lessons": {
+   "goal": {
+    "title": "Hi. I’m your fridge.",
+    "winHead": "You win",
+    "win": "if you make it to vacation.\nIt’s {weeks} {weeks:week|weeks|weeks} away.",
+    "loseHead": "You lose",
+    "lose": "if you run out of nerves.\nYou have {nerves}.",
+    "voice": "Chores show up every day.",
+    "button": "Got it",
+    "skip": "Skip the tutorial"
+   },
+   "spoons": {
+    "main": "Spoons are your energy. You get {n} for the whole week.",
+    "voice": "I measure everything in spoons."
+   },
+   "hit": {
+    "main": "This is a chore. The number is its price in spoons. Click it.",
+    "voice": "Dishes cost one spoon. They’ve been here since Thursday."
+   },
+   "why": {
+    "main": "{left} {left:spoon|spoons|spoons} left. This week still brings {need} spoons’ worth of chores.",
+    "voice": "You can’t do it all. So we put things off – wisely."
+   },
+   "tomorrow": {
+    "main": "Putting off is free. Drag the dentist to Tuesday.",
+    "voice": "Someone he knows shows up tomorrow. You’ll see.",
+    "caption": "what he grows into if you wait"
+   },
+   "sleep": {
+    "main": "Today is empty, so the day is done. Flip the switch.",
+    "voice": "Sleep. They won’t."
+   },
+   "grew": {
+    "main": "He was 2, now he’s 4. The [×2] tag: he doubles every night.",
+    "voice": "The tag always says what a chore does at night."
+   },
+   "meet": {
+    "main": "Mom and the dentist know each other. Put both on Wednesday.",
+    "voice": "Friends go on the same day."
+   },
+   "meetSecond": {
+    "main": "Now the other one, same day.",
+    "voice": ""
+   },
+   "watch": {
+    "main": "Lights off. Now watch.",
+    "voice": ""
+   },
+   "free": {
+    "main": "Both left on their own. Spoons spent: zero.",
+    "voice": "That’s what “wisely” looks like."
+   },
+   "urgent": {
+    "main": "The [leaves: 2] tag: gone after two nights. Put it on Friday.",
+    "voice": "Urgent can wait. Tested."
+   },
+   "gym": {
+    "main": "The [waits] tag: it doesn’t grow. Put those on Sunday.",
+    "voice": "Your membership is used to it."
+   },
+   "boss": {
+    "main": "Everything on Sunday gets taped into one boss. He’s at {boss} so far.",
+    "voice": "Hit the boss, get a coupon. Coupons are money."
+   },
+   "rent": {
+    "main": "The [+1] tag: it costs more tomorrow. You have spoons, so hit it now.",
+    "voice": "Growing ones first."
+   },
+   "router": {
+    "main": "The [–1] tag: he gets weaker on his own. You decide where he goes.",
+    "voice": "Waiting makes him cheaper."
+   },
+   "guests": {
+    "main": "Boss tomorrow. With the guests he’ll be {boss}. You have {spoons} spoons.",
+    "enough": "That’s enough. Go ahead.",
+    "exact": "Just barely. But enough.",
+    "short": "Not enough. Here’s what that means."
+   },
+   "nerves": {
+    "main": "Short on spoons? The boss takes nerves instead. One for each missing spoon.",
+    "voice": "That’s how people lose. Save spoons for Sunday."
+   },
+   "fight": {
+    "main": "Here’s everything you put off. Click him, or just hold.",
+    "voice": "One hit costs a spoon and pays a coupon."
+   },
+   "shop": {
+    "main": "Habits on top work forever. Food below works once.",
+    "voice": "Pay in coupons. Take what you like."
+   },
+   "next": "Next"
+  },
+  "card": {
+   "title": "You’re on your own. Here’s a cheat sheet",
+   "rows": [
+    {
+     "head": "It grows",
+     "text": "Hit it now: tomorrow it costs more."
+    },
+    {
+     "head": "It leaves by itself",
+     "text": "Put it far off and forget it."
+    },
+    {
+     "head": "It waits",
+     "text": "Sunday: hits pay coupons there."
+    },
+    {
+     "head": "They know each other",
+     "text": "Same day: most of the time both leave."
+    }
+   ],
+   "voice": "{n} spoons from now on, and new chores every time. The cheat sheet lives under [?].",
+   "button": "Play"
+  },
+  "tips": {
+   "boom": "A fuse: in {n} {n:night|nights|nights} it gets 5 stronger. Be quicker.",
+   "gift": "Don’t hit it. Wait: it leaves by itself and leaves a present.",
+   "noSpoons": "No spoons until Monday. Putting off is still free.",
+   "short": "The boss is at {boss}, you have {spoons}. {n} short means {bite} {bite:nerve|nerves|nerves} lost.",
+   "split": "No need to finish it: knock off a few and put off the rest.",
+   "undo": "Changed your mind? You can take it back until night.",
+   "question": "[?] – someone it knows is there. Tonight you’ll see how it ends.",
+   "known": "You’ve seen this pair. The icon shows how it ends.",
+   "glued": "They got taped together. Some friends are trouble. It’s in the journal.",
+   "eaten": "One ate the other and grew. It’s in the journal.",
+   "food": "Food waits here. Click it when things get tight.",
+   "lastFood": "Out of spoons, but there’s food up there. Click it.",
+   "habit": "A habit works by itself. Hover and I’ll remind you what it does.",
+   "stamp": "The URGENT stamp: it can only move to tomorrow.",
+   "envelope": "You’ll see who’s inside after one hit or one night.",
+   "lowNerves": "Low on nerves. An empty Sunday gives 2 back."
+  },
+  "refuse": {
+   "noSpoons": "No spoons. Put it off",
+   "notEmpty": "Clear today first",
+   "full": "Already {n} here, no more room",
+   "urgent": "Urgent goes to tomorrow only",
+   "notToday": "Already put off. Wait for its day",
+   "badDay": "That day is over",
+   "nervesFull": "Your nerves are fine",
+   "iced": "Already on ice",
+   "tutor": "First, what the note says"
+  },
+  "captions": {
+   "energy": "energy",
+   "nerves": "nerves: {n}",
+   "coupons": "coupons",
+   "habits": "habits",
+   "food": "food",
+   "monday": "new week: {n} {n:spoon|spoons|spoons}"
+  },
+  "forecast": {
+   "enough": "enough spoons",
+   "exact": "just enough",
+   "short": "short by {n}"
+  },
+  "hover": {
+   "spoons": [
+    "Spoons are energy",
+    "One hit, one spoon. New ones on Monday."
+   ],
+   "nerves": [
+    "Nerves",
+    "An unbeaten boss takes them. Run out and you lose."
+   ],
+   "coupons": [
+    "Coupons are money",
+    "One per hit on the boss. Spend them on Sunday night."
+   ],
+   "goal": [
+    "Goal",
+    "Survive 12 Sundays and go on vacation."
+   ],
+   "boss": [
+    "Sunday boss",
+    "Total power there by Sunday morning. “?” means friends: the night may change it."
+   ],
+   "habitSlot": [
+    "Habit slot",
+    "Works forever. Buy one on Sunday night."
+   ],
+   "foodSlot": [
+    "Food slot",
+    "Works once. Buy one on Sunday night."
+   ],
+   "card": "{n} {n:spoon|spoons|spoons}",
+   "friends": "Knows: {who}.",
+   "noFriends": "No known friends yet.",
+   "now": {
+    "leaves": "gone in {n} {n:night|nights|nights}",
+    "boom": "+5 in {n} {n:night|nights|nights}, then stops",
+    "gift": "leaves in {n} {n:night|nights|nights} with a present",
+    "minus": "loses {n} a night",
+    "iced": "frozen until Sunday"
+   }
+  },
+  "natures": {
+   "plus1": [
+    "+1",
+    "grows by 1 a night",
+    "Hit it now"
+   ],
+   "plus2": [
+    "+2",
+    "grows by 2 a night",
+    "Hit it first"
+   ],
+   "double": [
+    "×2",
+    "doubles every night",
+    "Hit it first or pair it up"
+   ],
+   "flat": [
+    "waits",
+    "never changes",
+    "Sunday, for coupons"
+   ],
+   "minus1": [
+    "–1",
+    "loses 1 a night",
+    "Put it far off"
+   ],
+   "gone2": [
+    "leaves: 2",
+    "gone after 2 nights",
+    "Put it off two days"
+   ],
+   "bomb3": [
+    "boom: 3",
+    "+5 on the third night, then stops",
+    "Hit it before the boom"
+   ],
+   "gift": [
+    "gift: 2",
+    "leaves by itself, leaves a nerve or coupons",
+    "Don’t hit it, wait"
+   ]
+  },
+  "help": {
+   "title": "How to play",
+   "tabs": [
+    "Cheat sheet",
+    "What’s what",
+    "Tags",
+    "Boss and friends"
+   ],
+   "win": "You win: survive 12 Sundays.",
+   "lose": "You lose: run out of nerves.",
+   "map": [
+    "Spoons: energy for the week",
+    "Nerves: run out and you lose",
+    "Coupons: money for the fridge",
+    "Habits: work forever",
+    "Food: works once",
+    "Goal: make it to vacation",
+    "Number: price in spoons",
+    "Tag: what happens at night",
+    "Boss: Sunday’s total",
+    "Switch: end the day"
+   ],
+   "natureHeads": [
+    "Tag",
+    "What happens",
+    "What to do"
+   ],
+   "bossTitle": "How many nerves the boss takes",
+   "bossMath": [
+    "boss",
+    "spoons",
+    "short by",
+    "minus {n} {n:nerve|nerves|nerves}"
+   ],
+   "bossRule": "Never more than 5 at once. Not beaten: half the coupons. Empty Sunday: +2 nerves.",
+   "meetTitle": "Friends on the same day: what the night brings",
+   "meet": [
+    [
+     "door",
+     "Both leave"
+    ],
+    [
+     "gift",
+     "Both leave, you get 3 coupons"
+    ],
+    [
+     "teeth",
+     "One eats the other: +1"
+    ],
+    [
+     "tapeRoll",
+     "Taped together: powers add up, +1"
+    ]
+   ],
+   "again": "Replay the tutorial",
+   "againAsk": "The current run will be lost. Start the tutorial?"
+  },
+  "outcome": {
+   "C": "both left",
+   "G": "both left, +3 coupons",
+   "E": "one ate the other: +1",
+   "M": "taped together: +1"
+  },
+  "sunday": {
+   "won": "Boss down. Coupons +{n}, nerves intact.",
+   "lost": "Short by {n}. {bite} {bite:nerve|nerves|nerves} lost.",
+   "safe": "Short by {n}, but your nerves held.",
+   "giveUp": "Give up: minus {bite} {bite:nerve|nerves|nerves}",
+   "giveUpLast": "Give up: out of nerves"
+  },
+  "lost": {
+   "title": "Where your nerves went",
+   "row": "Week {week}: boss {boss}, spoons {spoons}",
+   "tryHead": "Try this",
+   "retry": "continue from the start of the month",
+   "fresh": "a new game from week one",
+   "tips": {
+    "growth": "Hit growing chores on day one. On day two they already cost more.",
+    "meet": "Put friends on the same day: many leave for free.",
+    "save": "Check spoons against the boss every day. By Saturday you need enough."
+   }
+  }
+ }
+}

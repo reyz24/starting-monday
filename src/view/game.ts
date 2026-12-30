@@ -1,4 +1,5 @@
 // Заход и то, что живет между заходами. Экран спрашивает и выполняет действия только здесь.
+import { FIRST_LESSONS } from '../core/firstWeek.ts';
 import { apply, isMonthStart, newRun, retryMonth } from '../core/rules.ts';
 import {
   META_KEY, RUN_KEY, decodeMeta, decodeRun, encodeMeta, encodeRun, newMeta, safeStore, type Meta,
@@ -32,8 +33,28 @@ export class Game {
     }
   }
 
+  /** Обучение это уже показывало. */
+  seen(key: string): boolean { return this.meta.lessons.includes(key); }
+  see(...keys: string[]): void {
+    this.meta.lessons = [...new Set([...this.meta.lessons, ...keys])];
+    this.saveMeta();
+  }
+  /** Идет учебная неделя: говорят уроки, лишнее спрятано. */
+  get teaching(): boolean { const s = this.state; return s.scripted && s.week === 1 && !this.seen('card') && !this.seen('skip'); }
+  /** «Пропустить обучение»: уроки помечены, ограничения сняты, неделя идет дальше. */
+  skip(): void {
+    this.state = { ...this.state, tutor: 3 };
+    this.see(...FIRST_LESSONS, 'skip');
+    this.save();
+  }
+  /** «Пройти обучение заново». */
+  relearn(): void { this.meta.lessons = []; this.saveMeta(); this.start(); }
+
   start(fridge: FridgeCode = this.meta.fridge, seed = (Math.random() * 0x7fffffff) | 0): void {
-    this.state = newRun(seed, fridge, { calm: this.meta.settings.calm, scripted: this.meta.runs === 0, journal: this.meta.journal });
+    const scripted = !this.seen('card') && !this.seen('skip');
+    // Первую неделю могли бросить посередине: новый учебный заход начинается с первого урока.
+    if (scripted) this.meta.lessons = this.meta.lessons.filter((k) => !(FIRST_LESSONS as readonly string[]).includes(k));
+    this.state = newRun(seed, scripted ? 'yours' : fridge, { calm: this.meta.settings.calm, scripted, journal: this.meta.journal });
     this.checkpoint = this.state;
     this.meta.runs++;
     this.hasRun = true;
@@ -44,6 +65,8 @@ export class Game {
 
   retry(): void {
     this.state = this.checkpoint = retryMonth(this.checkpoint, this.meta.journal);
+    // Уроки уже показаны, без них запреты первых дней непонятны.
+    if (this.state.scripted && !this.teaching) this.state = this.checkpoint = { ...this.state, tutor: 3 };
     this.hasRun = true;
     this.save();
   }

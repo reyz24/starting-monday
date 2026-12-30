@@ -64,6 +64,8 @@ export const KIND_LIST: Kind[] = [
   k('fence', 'dacha', 3, 'flat', 3, ['Забор', 'заборо', 'забор'], ['Fence', 'Fence', 'fence']),
 ];
 export const KINDS = Object.fromEntries(KIND_LIST.map((x) => [x.code, x])) as Record<KindCode, Kind>;
+/** Характеры, с которыми дело со временем дороже. */
+export const GROWING: ReadonlySet<Kind['nature']> = new Set(['plus1', 'plus2', 'double', 'bomb3']);
 export const KINDS_BY_THEME = Object.fromEntries(
   THEME_LIST.map((t) => [t, KIND_LIST.filter((x) => x.theme === t).map((x) => x.code)]),
 ) as Record<Theme, KindCode[]>;

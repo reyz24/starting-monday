@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
-import type { KindCode, State } from '../../src/core/types.ts';
+import type { State } from '../../src/core/types.ts';
 import { KINDS } from '../../src/core/content.ts';
-import { LONG, clickAt, drag, errors, hit, state } from './helpers.ts';
+import { LONG, clickAt, drag, errors, hit, lesson, state, type Look } from './helpers.ts';
 
-export type Where = 'title' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end';
+export type Where = 'title' | 'lesson' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end';
 /** Ждет, пока экран снова слушает игрока. */
 export async function where(page: Page): Promise<Where> {
   await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 * LONG });
@@ -50,7 +50,7 @@ export async function playUntil(page: Page, stop: (s: State, w: Where) => boolea
     if (w === 'busy') continue;
     if (w === 'day') { if (s.phase === 'day') await dayMove(page, s); }
     else if (w === 'boss') { await clickAt(page, 836, 470); }
-    else if (w === 'giveup') await clickAt(page, 1350, 660);
+    else if (w === 'giveup') await clickAt(page, 1340, 660);
     else if (w === 'photo') { await settle(page); await clickAt(page, 1290, 510); }
     else if (w === 'rest') { await settle(page); await clickAt(page, 1400, 650); }
     else if (w === 'shop') { await settle(page); if (!s.habits.length || s.coupons > 9) await clickAt(page, 520, 250); await settle(page); await clickAt(page, 1455, 679); }
@@ -60,20 +60,57 @@ export async function playUntil(page: Page, stop: (s: State, w: Where) => boolea
   throw new Error('игра не дошла до конца');
 }
 
-/** Лучшее решение первой недели мышью. */
-export async function firstWeek(page: Page): Promise<void> {
-  const day = async (moves: () => Promise<void>): Promise<void> => {
-    await where(page); await settle(page);
-    await moves();
-    await settle(page);
-    await clickAt(page, 1516, 800);
-    await page.waitForTimeout(30);
-  };
-  const put = async (code: KindCode, d: number): Promise<void> => { await settle(page); await drag(page, code, d); };
-  await day(async () => { await hit(page, 'dishes'); await page.waitForFunction(() => window.__sm.state.cells[0]!.some((p) => p.code === 'dentist') && window.__sm.idle); await put('dentist', 1); });
-  await day(async () => { await put('mom', 2); await put('dentist', 2); });
-  await day(async () => { await put('urgent', 4); await put('gym', 6); });
-  await day(async () => { await hit(page, 'rent'); await hit(page, 'rent'); });
-  await day(async () => { await put('router', 6); });
-  await day(async () => { await put('guests', 6); });
+/** Что сделать, если просит записка. Со среды это совет, и мы его слушаемся. */
+const ASKS: Record<string, (page: Page) => Promise<void>> = {
+  goal: (p) => clickAt(p, 800, 722), card: (p) => clickAt(p, 800, 784),
+  hit: (p) => hit(p, 'dishes'), tomorrow: (p) => drag(p, 'dentist', 1), sleep: (p) => clickAt(p, 1516, 800),
+  meet: (p) => drag(p, 'mom', 2), meetSecond: (p) => drag(p, 'dentist', 2), watch: (p) => clickAt(p, 1516, 800),
+  urgent: (p) => drag(p, 'urgent', 4), gym: (p) => drag(p, 'gym', 6), rent: async (p) => { await hit(p, 'rent'); await p.waitForTimeout(60); await hit(p, 'rent'); },
+  router: (p) => drag(p, 'router', 6), guests: (p) => drag(p, 'guests', 6), fight: (p) => clickAt(p, 836, 600), shop: (p) => clickAt(p, 1455, 679),
+};
+
+/** Ждет урок или место, где записки нет, а делать что-то надо. */
+export async function nextLesson(page: Page, not = ''): Promise<Look | null> {
+  await page.waitForFunction((was) => {
+    const m = window.__sm;
+    // Между уроками проходит 0,45 с покоя: пустой ответ верен, только если урока нет дольше.
+    const w = window as unknown as { calm?: number };
+    if (m.lesson) { w.calm = undefined; return m.lesson.key !== was && m.lesson.age > 0.5; }
+    if (!m.idle || m.scene === 'lesson') { w.calm = undefined; return false; }
+    w.calm ??= m.clock.now;
+    if (m.clock.now - w.calm < 0.9) return false;
+    w.calm = undefined;
+    return true;
+  }, not, { timeout: 60_000 * LONG, polling: 30 });
+  return lesson(page);
+}
+
+/** Проходит неделю по одним запискам, до встречи с stop. Возвращает, какие уроки были. */
+export async function follow(page: Page, on: (l: Look) => Promise<void> = async () => {}, stop: (s: State, w: Where) => boolean = (s) => s.week > 1 && s.phase === 'day'): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0, was = ''; i < 80; i++) {
+    await where(page);
+    if (stop(await state(page), await where(page))) return seen;
+    const l = await nextLesson(page, was), w = await where(page), s = await state(page);
+    if (stop(s, w)) return seen;
+    if (l) {
+      seen.push(l.key); was = l.key;
+      await on(l);
+      if (ASKS[l.key]) await ASKS[l.key]!(page); else await clickAt(page, 800, 500);
+      await page.waitForFunction((k) => window.__sm.lesson?.key !== k, l.key, { timeout: 10_000 * LONG });
+      continue;
+    }
+    if (w === 'day' && !s.cells[s.day]!.length) await clickAt(page, 1516, 800);
+    else if (w === 'boss') await clickAt(page, 836, 600);
+    else if (w === 'photo') { await settle(page); await clickAt(page, 1290, 510); }
+    else if (w === 'shop') await clickAt(page, 1455, 679);
+    else if (w === 'day') await dayMove(page, s);
+    await page.waitForTimeout(20);
+  }
+  throw new Error(`неделя не кончилась, уроки: ${seen.join()}`);
+}
+
+/** Лучшее решение первой недели мышью: то, о чем просят записки. */
+export async function firstWeek(page: Page): Promise<string[]> {
+  return follow(page, async () => {}, (_, w) => w === 'boss');
 }

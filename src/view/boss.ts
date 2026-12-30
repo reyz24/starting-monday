@@ -1,11 +1,11 @@
 // Воскресенье: дела склеиваются в босса, бой ложками, укус или победа, фото.
 import { Container, Graphics, Sprite, TilingSprite } from 'pixi.js';
 import { formOf } from '../core/content.ts';
-import { hitsLeft } from '../core/items.ts';
+import { biteOf, hitsLeft } from '../core/items.ts';
 import { bossName } from '../core/names.ts';
 import { refuse } from '../core/rules.ts';
 import type { BossPart, GameEvent } from '../core/types.ts';
-import { T, lang } from '../i18n/index.ts';
+import { L, T, fill, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
 import { piece, ui } from './assets.ts';
 import { sfx } from './audio.ts';
@@ -15,7 +15,7 @@ import { Spring, clamp, clock, ease, freeze, onFrame, rand, shake, slow, tween, 
 import { Night, letters } from './night.ts';
 import { takePhoto } from './photo.ts';
 import { RED, Scene } from './scene.ts';
-import { cached, label, magnetText, paint, setLabel, sprite, tape } from './text.ts';
+import { button, cached, label, magnetText, paint, ribbon, setLabel, sprite, tape } from './text.ts';
 
 const PANEL = { x: 66, y: 200, w: 1484, h: 516 };
 const SKIP = new Set(['legs', 'back', 'back2', 'armB', 'cord', 'fog', 'tent']);
@@ -242,6 +242,7 @@ export class BossScene extends Scene {
     const down = r.events.some((x) => x.t === 'bossDown');
     this.hits++;
     door.hud.set(door.state);
+    door.hud.minus();
     if (refuse(door.state, { t: 'hitBoss' })) this.fighting = false;
     void this.swing(before - 1, e.to, e.with !== 'spoon', this.hits, down);
   }
@@ -297,11 +298,17 @@ export class BossScene extends Scene {
     if (s.boss && s.boss.power > 0 && s.foods.some((f) => f === 'coffee' || f === 'energy')) {
       if (this.giveUp) return;
       door.say('noSpoons', true);
-      const b = this.button(T.toShop, 1350, 660, 200, 58, RED, 30, () => { b.root.visible = false; this.fighting = false; void this.bite(); });
+      // Кнопка сразу говорит цену; чай ее меняет.
+      const price = (): string => {
+        const now = door.state, bite = biteOf(now, now.boss?.power ?? 0);
+        return bite >= now.nerves ? L.sunday.giveUpLast : fill(L.sunday.giveUp, { bite });
+      };
+      const b = this.button(price(), 1340, 660, 350, 58, RED, 30, () => { b.root.visible = false; this.fighting = false; void this.bite(); });
       this.giveUp = b.root;
       door.mark = 'giveup';
       const off = onFrame(() => {
         if (this.dead) { off(); return; }
+        if (b.root.visible && door.state.boss) setLabel(b.face, button(price(), 350, 58, RED));
         // Кофе выпит: бой продолжается.
         if (!refuse(door.state, { t: 'hitBoss' }) && !this.fighting) { this.fighting = true; b.root.visible = false; this.giveUp = null; door.mark = 'boss'; off(); }
       });
@@ -348,6 +355,17 @@ export class BossScene extends Scene {
     this.finish();
   }
 
+  /** Итог воскресенья бумажной лентой на месте ночной. */
+  private async verdict(text: string, ms: number): Promise<void> {
+    const s = sprite(ribbon(text, false));
+    s.position.set(800, 742); s.rotation = -0.02;
+    this.door.signs.addChild(s);
+    await tween(220, (k) => { if (!s.destroyed) s.scale.set(0.2 + 0.8 * k, k); }, ease.back);
+    await wait(ms);
+    await tween(180, (k) => { if (!s.destroyed) { s.alpha = 1 - k; s.y = 742 + 20 * k; } });
+    if (!s.destroyed) s.destroy({ texture: true, textureSource: true });
+  }
+
   /** Дождь купонов. */
   private async rain(events: GameEvent[], hits: number): Promise<void> {
     const { door } = this;
@@ -360,8 +378,9 @@ export class BossScene extends Scene {
       s.visible = false; door.over.addChild(s);
       void wait(d).then(() => { s.visible = true; return tween(rand(900, 1400), (t) => { s.position.set(x + Math.sin(t * 7 + r) * 40, -60 + 1040 * t); s.rotation = r * 3 * t; s.scale.set(k, k * Math.cos(t * 9)); }, ease.linear); }).then(() => s.destroy());
     }
+    const said = this.verdict(fill(L.sunday.won, { n: got?.t === 'coupons' ? got.to - got.from : 0 }), 1300);
     if (got?.t === 'coupons') await wait(300).then(() => { door.hud.setCoupons(got.to); sfx.play('coupon'); });
-    await wait(550);
+    await said;
   }
 
   // ---------- босс кусает ----------
@@ -388,7 +407,8 @@ export class BossScene extends Scene {
     const got = events.find((x) => x.t === 'coupons');
     if (got?.t === 'coupons') { door.hud.setCoupons(got.to); sfx.play('coupon'); }
     door.say('bossLeft', true);
-    await wait(500);
+    const n = e?.t === 'bite' ? e.left : 0;
+    await this.verdict(amount ? fill(L.sunday.lost, { n, bite: Math.min(amount, nerves) }) : fill(L.sunday.safe, { n }), 1500);
     // Уходит за край и обещает вернуться.
     const x0 = body.x;
     await tween(800, (k) => { body.x = x0 + 1300 * k; body.y = -60 - Math.abs(Math.sin(k * 14)) * 30; }, ease.in);

@@ -19,7 +19,8 @@
 - **Перетаскивание** откладывает дело на другой день. Цифры над днями показывают, во что оно вырастет.
 - **Выключатель** гасит свет. Ночью видно, кто вырос, кто ушел сам, а кто с кем познакомился.
 - **В воскресенье** бей босса и трать купоны на привычки и еду.
-- Пробел или щелчок ускоряет ночь, M выключает звук.
+- **Если ложек на босса не хватит**, он заберет нервы. Кончатся нервы – конец игры. Хватит ли, видно под лентой «Босс».
+- Первая неделя учебная, памятка всегда под знаком «?». Пробел или щелчок ускоряет ночь, M выключает звук.
 
 В игре 40 дел, 76 встреч, 18 привычек и блюд, 3 холодильника, русский и английский языки.
 
@@ -65,7 +66,8 @@ You can put any of them off, but they grow, melt, blow up and meet their neighbo
 - **Drag** a chore to another day. The numbers show what it will grow into.
 - **The switch** turns off the light. At night you see who grew, who left and who met whom.
 - **On Sunday** beat the boss and spend coupons on habits and food.
-- Space or a click speeds up the night, M mutes the sound.
+- **Short on spoons** for the boss? He takes your nerves. Run out of nerves and you lose. The forecast is right under the boss tape.
+- The first week is a tutorial, and the cheat sheet lives under “?”. Space or a click speeds up the night, M mutes the sound.
 
 40 chores, 76 meetings, 18 habits and dishes, 3 fridges, English and Russian.
 

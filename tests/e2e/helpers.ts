@@ -1,10 +1,18 @@
 import { expect, type Page } from '@playwright/test';
 import { newRun } from '../../src/core/rules.ts';
 import { META_KEY, RUN_KEY, encodeMeta, encodeRun, newMeta, type Meta } from '../../src/core/save.ts';
+import { ALL_LESSONS } from '../../src/core/firstWeek.ts';
 import type { KindCode, Problem, State } from '../../src/core/types.ts';
 
 export interface CardInfo { x: number; y: number; left: number; top: number; right: number; bottom: number; form: number; shown: number; held: boolean; home: boolean }
+export interface Box { x: number; y: number; w: number; h: number }
+/** Урок на экране; все в координатах поля. У spots x и y – середина. */
+export interface Look {
+  key: string; words: number; age: number; tip: boolean; button: boolean; text: string; note: Box | null; hand: Box | null;
+  rings: { x: number; y: number; rx: number; ry: number }[]; bow: { x: number; y: number }[]; spots: { number: Box; tag: Box; name: Box } | null;
+}
 export interface Sm {
+  lesson: Look | null; refusal: string; meeting: string; outlook: { tape: string; verdict: string; scared: number }; texts(): string[];
   state: State; meta: Meta; speed: number; frames: number; clock: { now: number }; idle: boolean; playing: boolean; dragging: boolean; still: boolean;
   card(id: number): CardInfo | null; load(s: State): void; day(d: number): { x: number; y: number }; at(x: number, y: number): { x: number; y: number }; cards: number[]; scene: string;
 }
@@ -33,9 +41,10 @@ export function watch(page: Page): string[] {
 }
 
 /** Открывает игру с заданным состоянием; meta – журнал, настройки. */
-export async function open(page: Page, state: State | null, meta: Partial<Meta> = { runs: 1 }, query = ''): Promise<string[]> {
+export async function open(page: Page, state: State | null, meta: Partial<Meta> = {}, query = ''): Promise<string[]> {
   const list = watch(page);
-  const m = { ...newMeta(), ...meta, settings: { ...newMeta().settings, lang: 'ru' as const, ...meta.settings } };
+  // Обучение пройдено: ни уроков, ни подсказок по случаю в чужих проверках.
+  const m = { ...newMeta(), runs: 1, lessons: ALL_LESSONS, ...meta, settings: { ...newMeta().settings, lang: 'ru' as const, ...meta.settings } };
   await page.addInitScript(([rk, r, mk, mt]) => {
     if (sessionStorage.getItem('ready')) return;
     sessionStorage.setItem('ready', '1');
@@ -49,6 +58,7 @@ export async function open(page: Page, state: State | null, meta: Partial<Meta> 
 export async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__sm?.idle, null, { timeout: 40_000 * LONG });
 }
+export const lesson = (page: Page): Promise<Look | null> => page.evaluate(() => window.__sm.lesson);
 export const state = (page: Page): Promise<State> => page.evaluate(() => window.__sm.state);
 export async function card(page: Page, code: KindCode): Promise<CardInfo> {
   const c = await page.evaluate((k) => { const p = window.__sm.state.cells.flat().find((x) => x.code === k); return p ? window.__sm.card(p.id) : null; }, code);

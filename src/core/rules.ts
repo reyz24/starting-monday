@@ -1,7 +1,7 @@
 // Правила: утро, удар, перенос, ночь, воскресенье, магазин.
 // Снаружи состояние неизменяемое: apply копирует его и правит копию. Боты зовут act напрямую на своей копии.
 import {
-  ARRIVALS, CALM, FOODS, FRIDGES, HABITS, KINDS, KINDS_BY_THEME, MAX_FOODS, MAX_HABITS, MONTHS, PRICES, REROLL_PRICE,
+  ARRIVALS, CALM, FOODS, FRIDGES, GROWING, HABITS, KINDS, KINDS_BY_THEME, MAX_FOODS, MAX_HABITS, MONTHS, PRICES, REROLL_PRICE,
   SUNDAY, THEME_LIST, WEEKS, findMeeting, monthOf, themesOf,
 } from './content.ts';
 import { AFTER_FIRST_HIT, FIRST_ARRIVALS, FIRST_SHOP, FIRST_SPOONS, FIRST_THEMES, isScripted, tutorAllows, tutorStep } from './firstWeek.ts';
@@ -268,7 +268,8 @@ function hit(s: State, id: number, a: Action, log: Log): void {
   s.ladleUsed = true;
   s.spoons--;
   weaken(s, p, s.day, by, 'hit', log);
-  if (s.tutor === 0) arrive(s, { code: AFTER_FIRST_HIT, power: KINDS[AFTER_FIRST_HIT].power, sticker: null }, log);
+  // Стоматолог приходит и к тому, кто обучение пропустил: набор дел первой недели один для всех.
+  if (isScripted(s) && s.day === 0 && s.nextId === 2) arrive(s, { code: AFTER_FIRST_HIT, power: KINDS[AFTER_FIRST_HIT].power, sticker: null }, log);
   tutorStep(s, a);
 }
 
@@ -454,6 +455,11 @@ function endSunday(s: State, log: Log): void {
     setCoupons(s, s.coupons + Math.floor(boss.coupons / 2), 'boss', log);
     const amount = biteOf(s, boss.power);
     log?.push({ t: 'bite', left: boss.power, amount });
+    const lost = Math.min(amount, s.nerves);
+    if (lost > 0) {
+      const grown = boss.from.reduce((n, p) => n + (GROWING.has(KINDS[p.code].nature) ? p.power : 0), 0);
+      s.stats.bites = [...(s.stats.bites ?? []), { week: s.week, power: boss.max, hits: boss.max - boss.power, lost, grown }];
+    }
     addNerves(s, -amount, 'boss', log);
   }
   s.boss = null;
