@@ -9,7 +9,11 @@ export async function where(page: Page): Promise<Where> {
   await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 });
   return page.evaluate(() => window.__sm.scene as Where);
 }
-const settle = (page: Page): Promise<unknown> => page.waitForFunction(() => window.__sm.idle, null, { timeout: 30_000 });
+async function settle(page: Page): Promise<void> {
+  try { await page.waitForFunction(() => window.__sm.idle, null, { timeout: 30_000 }); } catch {
+    throw new Error(`сцена не закончилась: ${JSON.stringify(await page.evaluate(() => { const m = window.__sm; return { scene: m.scene, busy: (m as unknown as { busy: number }).busy, playing: m.playing, phase: m.state.phase, week: m.state.week, day: m.state.day, speed: m.speed }; }))}`);
+  }
+}
 
 /** Один ход простого игрока: растущее бьет, остальное откладывает. Все нажатия настоящие. */
 export async function dayMove(page: Page, s: State): Promise<void> {
@@ -30,13 +34,15 @@ export async function playUntil(page: Page, stop: (s: State, w: Where) => boolea
   for (let i = 0; i < limit; i++) {
     const w = await where(page), s = await state(page);
     if (stop(s, w)) return s;
+    // Между проверкой и чтением могла начаться сцена.
+    if (w === 'busy') continue;
     if (w === 'day') { if (s.phase === 'day') await dayMove(page, s); }
     else if (w === 'boss') { await clickAt(page, 836, 470); }
     else if (w === 'giveup') await clickAt(page, 1350, 660);
     else if (w === 'photo') { await settle(page); await clickAt(page, 1290, 510); }
     else if (w === 'rest') { await settle(page); await clickAt(page, 1400, 650); }
     else if (w === 'shop') { await settle(page); if (!s.habits.length || s.coupons > 9) await clickAt(page, 520, 250); await settle(page); await clickAt(page, 1455, 679); }
-    else return s;
+    else throw new Error(`неожиданный экран ${w}, неделя ${s.week}, фаза ${s.phase}`);
     await page.waitForTimeout(15);
   }
   throw new Error('игра не дошла до конца');

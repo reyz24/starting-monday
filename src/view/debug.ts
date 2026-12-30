@@ -24,6 +24,7 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     get speed(): number { return clock.speed; },
     set speed(v: number) { clock.speed = v; },
     get still(): boolean { return clock.still; },
+    get busy(): number { return busy(); },
     get idle(): boolean { const d = door(); return !!d && !d.playing && busy() === 0; },
     /** Экран, который ждет игрока; busy – идет сцена. */
     get scene(): string { const d = door(); return !d ? 'title' : d.playing ? 'busy' : d.mark; },
