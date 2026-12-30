@@ -51,7 +51,7 @@ export class EndScene extends Scene {
     this.root.addChild(paper);
     const sheets = [paper];
     if (bites.length) sheets.push(this.losses(bites, s.stats.meetings < s.stats.weeks));
-    void tween(300, (k) => { for (const p of sheets) { p.scale.set(0.7 + 0.3 * k); p.alpha = Math.min(1, k * 2); } }, ease.back);
+    void tween(300, (k) => { for (const p of sheets) if (!p.destroyed) { p.scale.set(0.7 + 0.3 * k); p.alpha = Math.min(1, k * 2); } }, ease.back);
     return new Promise<Choice>((resolve) => {
       const month = T.months[monthOf(door.game.checkpoint.week)]!;
       const cx = won ? x : 800, cy = bites.length ? 734 : y + 220;

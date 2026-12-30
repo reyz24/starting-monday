@@ -94,7 +94,8 @@ test('перезагрузка на каждом уроке возвращает
 
 test('пропуск на первой карточке: неделя обычная, следующий заход без обучения, пройти заново – с первой карточки', async ({ page }) => {
   await start(page);
-  await page.waitForTimeout(600);
+  // Карточка принимает нажатие через 0,35 игровой секунды, на медленной машине это дольше, чем по часам.
+  await page.waitForFunction(() => window.__sm.lesson?.key === 'goal' && window.__sm.lesson.age > 0.5);
   await clickAt(page, 800, 806);
   await page.waitForFunction(() => window.__sm.scene === 'day');
   let s = await state(page);

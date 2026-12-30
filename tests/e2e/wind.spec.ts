@@ -56,6 +56,23 @@ test('второй повтор: на экране вся прибавка, а �
   expect([s.boost, s.spoons]).toEqual([4, 24]);
 });
 
+test('повтор нажали, пока листы поражения выезжают: игра идет дальше', async ({ page }) => {
+  const errors = await open(page, lost(), {}, '', begin()).catch(() => []);
+  // open дождался, пока листы встанут. Открываем то же поражение еще раз и не ждем.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: 'commit' });
+  // Время почти стоит с того кадра, где появились кнопки: листы еще движутся.
+  await page.waitForFunction(() => { if (window.__sm?.scene !== 'end') return false; window.__sm.speed = 0.02; return true; }, null, { timeout: 30_000 * LONG });
+  await clickAt(page, 630, 734);
+  await page.waitForFunction(() => window.__sm.state.phase === 'day', null, { timeout: 30_000 * LONG });
+  await page.evaluate(() => { window.__sm.speed = 1; });
+  const frames = await page.evaluate(() => window.__sm.frames);
+  await page.waitForFunction((n) => window.__sm.frames > n + 5, frames);
+  await ready(page);
+  expect((await state(page)).spoons).toBe(22);
+  expect(errors).toEqual([]);
+});
+
 test('второе дыхание в показе мая', async ({ page }) => {
   const errors = watch(page);
   await page.goto('/?debug=1&from=may');
