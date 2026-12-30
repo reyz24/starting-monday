@@ -1,8 +1,8 @@
 // Листы под магнитом поверх дверцы: меню, холодильники, журнал, галерея, настройки.
-import { ColorMatrixFilter, Container, Graphics } from 'pixi.js';
+import { ColorMatrixFilter, Container, Graphics, RenderTexture, Sprite, type Texture } from 'pixi.js';
 import { FRIDGES, KINDS, KINDS_BY_THEME, MEETING_LIST, THEMES, THEME_LIST } from '../core/content.ts';
 import type { Photo } from '../core/save.ts';
-import type { FridgeCode, KindCode, Lang } from '../core/types.ts';
+import type { FridgeCode, KindCode, Lang, Theme } from '../core/types.ts';
 import { L, T, fill, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
 import { atlasOf, isLoaded, keepOnly, loadAtlas, ui } from './assets.ts';
@@ -123,6 +123,23 @@ function silhouette(c: Container, color: number): Container {
 }
 
 const VIOLET = '#7a4fc0';
+/** Портрет одной маленькой картинкой: атлас темы после этого не нужен. */
+const FACE = { w: 84, h: 108 };
+function bakeFace(stage: Stage, code: KindCode): Texture {
+  const a = new Actor(code, 1, 0), b = a.box, k = Math.min(FACE.w / b[2], FACE.h / b[3]);
+  a.scale.set(k); a.position.set(-b[0] * k, -b[1] * k);
+  a.update(0);
+  const t = RenderTexture.create({ width: Math.ceil(b[2] * k), height: Math.ceil(b[3] * k), resolution: 2, antialias: true, autoGenerateMipmaps: true, scaleMode: 'linear' });
+  stage.app.renderer.render({ container: a, target: t, clear: true });
+  t.source.updateMipmaps();
+  a.destroy({ children: true });
+  return t;
+}
+function face(t: Texture, x: number, y: number, w: number, h: number): Sprite {
+  const s = new Sprite(t);
+  s.anchor.set(0.5); s.scale.set(Math.min(w / t.width, h / t.height)); s.position.set(x, y);
+  return s;
+}
 const friendsOf = (code: KindCode) => MEETING_LIST.filter((m) => m.first === code || m.second === code);
 /** Что показывает журнал: для тестов. */
 export interface JournalLook { cells: number; portraits: number; chosen: KindCode; rows: number; found: number }
@@ -132,7 +149,12 @@ export const openJournal = (): JournalLook | null => journal;
 /** Слева сорок дел по темам, справа знакомые выбранного: найденные с шуткой, остальные силуэтом. */
 export function journalSheet(host: Host): void {
   const s = new Sheet(host, L.journal.title, 1420, 830);
-  const giveBack = borrowThemes(host);
+  // Все сорок дел сразу – это восемь атласов. Держим их по одному: портреты запекаем, чужую тему тут же отпускаем.
+  const faces = new Map<KindCode, Texture>(), wait = new Map<KindCode, (() => void)[]>();
+  const withFace = (code: KindCode, f: (t: Texture) => void): void => {
+    const t = faces.get(code);
+    if (t) f(t); else wait.set(code, [...(wait.get(code) ?? []), () => { f(faces.get(code)!); }]);
+  };
   const known = new Set(host.game.meta.journal);
   const last = host.game.meta.journal.at(-1)?.split('+')[0] as KindCode | undefined;
   const count = label(T.journal.count(MEETING_LIST.filter((m) => known.has(m.key)).length), { size: 24, color: '#5b4a86', weight: 800, align: 'left' });
@@ -140,7 +162,7 @@ export function journalSheet(host: Host): void {
   const frame = sprite(plate(98, 124, 14, '#FFEFB0', { shadow: 0, stroke: '#FFC22E', line: 5 }));
   s.page.addChild(count, frame);
   const look: JournalLook = journal = { cells: 0, portraits: 0, chosen: 'mom', rows: 0, found: 0 };
-  s.onClose = () => { journal = null; giveBack(); };
+  s.onClose = () => { journal = null; for (const t of faces.values()) t.destroy(true); faces.clear(); };
 
   // Справа: кто это и с кем знаком.
   const PX = 452, PY = 24, PW = 464, PH = 710, STEP = 78;
@@ -159,7 +181,8 @@ export function journalSheet(host: Host): void {
     const name = label(KINDS[code][lang].name, { size: 36, color: '#1E1B2E', align: 'left', wrap: 306, fit: 48 }); name.position.set(364, -268);
     const sub = label(fill(L.journal.sub, { m: all.length, n: found }), { size: 22, color: VIOLET, weight: 800, align: 'left' }); sub.position.set(364, -230);
     page.addChild(name, sub);
-    const later: [KindCode, () => void][] = [[code, () => page.addChild(portrait(code, 295, -249, 84, 108))]];
+    const draw = (who: KindCode, f: (t: Texture) => void): void => withFace(who, (t) => { if (!page.destroyed) f(t); });
+    draw(code, (t) => page.addChild(face(t, 295, -249, FACE.w, FACE.h)));
     friends.forEach((m, i) => {
       const y = -160 + i * STEP, other = m.first === code ? m.second : m.first, open = known.has(m.key);
       page.addChild(new Graphics().roundRect(PX - 218, y - 35, 436, 70, 14).fill(open ? 0xffffff : 0xe9defa));
@@ -169,10 +192,9 @@ export function journalSheet(host: Host): void {
         ? sprite(textTexture(T.meetings[m.key]!, { size: 23, color: '#3a2b52', font: 'Caveat', align: 'left', wrap: 308, fit: 56, line: 0.98 }))
         : label(L.journal.unknown, { size: 22, color: '#9c86c8', align: 'left' });
       text.position.set(355, y); page.addChild(text);
-      later.push([other, () => { const p = portrait(other, 270, y, 58, 58); page.addChild(open ? p : silhouette(p, 0x6b4da8)); }]);
+      draw(other, (t) => { const p = face(t, 270, y, 58, 58); page.addChild(open ? p : silhouette(p, 0x6b4da8)); });
     });
     if (found < all.length) { const hint = label(L.journal.hint, { size: 28, color: VIOLET, font: 'Caveat', wrap: 430, fit: 34 }); hint.position.set(PX, 347); page.addChild(hint); }
-    for (const [who, draw] of later) void loadAtlas(atlasOf(`${who}-1`)).then(() => { if (!s.dead && !page.destroyed) draw(); }).catch(() => {});
   };
 
   // Слева: восемь тем столбцами.
@@ -191,10 +213,23 @@ export function journalSheet(host: Host): void {
       const pick = (): void => choose(code, x, y);
       s.zone({ z: s.z + 2, hit: inRect(800 + x - 50, 460 + y - 64, 100, 128), cursor: 'pointer', hover: (on) => { if (on && moved()) pick(); }, tap: pick });
       if (code === first) pick();
-      // Портреты появляются, когда загрузится их тема.
-      void loadAtlas(t).then(() => { if (s.dead) return; s.page.addChild(portrait(code, x, y - 16, 82, 86)); look.portraits++; }).catch(() => {});
+      withFace(code, (t) => { s.page.addChild(face(t, x, y - 16, 82, 86)); look.portraits++; });
     });
   });
+
+  const had = THEME_LIST.filter(isLoaded), order = (t: Theme): number => (t === KINDS[first].theme ? 0 : had.includes(t) ? 1 : 2);
+  void (async () => {
+    for (const t of THEME_LIST.slice().sort((a, b) => order(a) - order(b))) {
+      try { await loadAtlas(t); } catch { continue; }
+      if (!s.dead) for (const code of KINDS_BY_THEME[t]) {
+        faces.set(code, bakeFace(host.stage, code));
+        for (const f of wait.get(code) ?? []) f();
+        wait.delete(code);
+      }
+      if (!had.includes(t) && !host.themes().includes(t)) keepOnly(THEME_LIST.filter((x) => x !== t));
+      if (s.dead) return;
+    }
+  })();
 }
 
 /** Неподвижный портрет первой формы. */

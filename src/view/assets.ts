@@ -100,10 +100,12 @@ export function keepOnly(themes: readonly string[]): void {
     if (themes.includes(name)) continue;
     for (const n of [name, `${name}-n`]) {
       if (!sources.has(n)) continue;
+      // Распакованная картинка ждала бы сборщика мусора: закрываем сразу, как только тема выгружена.
+      const pic: unknown = sources.get(n)!.source.resource;
       sources.delete(n);
       loading.delete(n);
       for (const id of [...pieces.keys()]) if (id.startsWith(`${n}:`)) pieces.delete(id);
-      void Assets.unload(`${base}${n}.webp`);
+      void Assets.unload(`${base}${n}.webp`).then(() => { if (typeof ImageBitmap !== 'undefined' && pic instanceof ImageBitmap) pic.close(); });
     }
     for (const f of onForget) f(name);
   }

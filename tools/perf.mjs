@@ -20,6 +20,7 @@ const boss = { ...base, day: 6, phase: 'morning', spoons: 60, weekSpoons: 60, ce
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1400,900', '--window-position=40,40', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
 const rows = [], errors = [];
 let memory = 0, heap = 0;
+const taken = {};
 async function scene(name, state, act) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -43,7 +44,8 @@ async function scene(name, state, act) {
     const { processInfo } = await (await browser.newBrowserCDPSession()).send('SystemInfo.getProcessInfo');
     const ids = processInfo.filter((x) => x.type === 'renderer').map((x) => x.id);
     const out = execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process -Id ${ids.join(',')} -ErrorAction SilentlyContinue | ForEach-Object { $_.PrivateMemorySize64 }`]).toString();
-    memory = Math.max(memory, ...out.trim().split(/\s+/).map((x) => +x / 1048576));
+    taken[name] = Math.max(...out.trim().split(/\s+/).map((x) => +x / 1048576));
+    memory = Math.max(memory, taken[name]);
   } catch { /* не Windows: остается куча */ }
   await page.close();
 }
@@ -67,6 +69,13 @@ try {
     await click(1566, 52);
     for (const i of [1, 2, 3, 0]) await click(800 + (i - 1.5) * 342, 161);
     await click(1410, 95);
+  });
+  // Журнал показывает все восемь тем разом: самый тяжелый по памяти экран. Меряем, пока он открыт.
+  await scene('журнал, все сорок портретов', door, async (page) => {
+    const go = async (x, y, ms) => { const q = await at(page, x, y); await page.mouse.click(q.x, q.y); await page.waitForTimeout(ms); };
+    await go(1026, 852, 900); await go(800, 350, 0);
+    await page.waitForFunction(() => window.__sm.journal?.portraits === 40);
+    for (let i = 0; i < 8; i++) { const q = await at(page, 180 + i * 100, 232 + (i % 5) * 128); await page.mouse.move(q.x, q.y); await page.waitForTimeout(350); }
   });
 
   // Первая загрузка по каналу 10 Мбит/с в чистом профиле.
@@ -92,16 +101,16 @@ try {
   await fresh.close();
 
   const ru = (x, d = 1) => x.toFixed(d).replace('.', ',');
-  const ok = rows.every((r) => r.name.startsWith('лист') || (r.median >= 50 && r.p95 <= 33)) && memory <= 250 && first <= 3000 && playBytes <= 2.5 * 1048576 && allBytes <= 7 * 1048576 && !foreign.length && !errors.length;
+  const ok = rows.every((r) => /^(лист|журнал)/.test(r.name) || (r.median >= 50 && r.p95 <= 33)) && memory <= 250 && first <= 3000 && playBytes <= 2.5 * 1048576 && allBytes <= 7 * 1048576 && !foreign.length && !errors.length;
   const text = `# Скорость
 
 Команда: \`npm run perf\`. Видимое окно настоящего Chrome ${browser.version()}, 1366×768, процессор замедлен в 4 раза. Адрес: ${process.argv[2] ? url : 'сборка на этом компьютере'}.
 
-| Сцена | Кадров в секунду, медиана | 95 % кадров не дольше, мс | Самый долгий, мс | Кадров |
-| --- | --- | --- | --- | --- |
-${rows.map((r) => `| ${r.name} | ${ru(r.median, 0)} | ${ru(r.p95)} | ${ru(r.worst, 0)} | ${r.n} |`).join('\n')}
+| Сцена | Кадров в секунду, медиана | 95 % кадров не дольше, мс | Самый долгий, мс | Кадров | Память, МБ |
+| --- | --- | --- | --- | --- | --- |
+${rows.map((r) => `| ${r.name} | ${ru(r.median, 0)} | ${ru(r.p95)} | ${ru(r.worst, 0)} | ${r.n} | ${taken[r.name] ? ru(taken[r.name], 0) : '–'} |`).join('\n')}
 
-Цель игровых сцен: медиана не ниже 50, 95 % кадров не дольше 33 мс. Лист здесь ради памяти: он догружает темы, и в момент загрузки кадры длиннее.
+Цель игровых сцен: медиана не ниже 50, 95 % кадров не дольше 33 мс. Лист и журнал здесь ради памяти: они догружают темы, и в момент загрузки кадры длиннее.
 
 | Что | Получилось | Цель |
 | --- | --- | --- |

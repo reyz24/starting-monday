@@ -1,8 +1,8 @@
-# С понедельника
+# Starting Monday
 
 Отложить можно все. Но отложенное живет.
 
-**Играть: https://reyz24.github.io/starting-monday/** – в браузере, без установки и регистрации. [Коротко на одной странице (PDF)](https://reyz24.github.io/starting-monday/onepager.pdf). [English below](#starting-monday).
+**Играть: https://reyz24.github.io/starting-monday/** – в браузере, без установки и регистрации. [Сразу последний месяц](https://reyz24.github.io/starting-monday/?from=may). [Коротко на одной странице (PDF)](https://reyz24.github.io/starting-monday/onepager.pdf). [English below](#in-english).
 
 ![Воскресенье: босс Налогостоматогости](docs/img/sunday.jpg)
 
@@ -18,6 +18,7 @@
 - **Щелчок** бьет дело ложкой: минус одна сила и одна ложка. Ложек 20 на всю неделю.
 - **Перетаскивание** откладывает дело на другой день. Цифры над днями показывают, во что оно вырастет.
 - **Выключатель** гасит свет. Ночью видно, кто вырос, кто ушел сам, а кто с кем познакомился.
+- **Лиловый «?» у головы** – на дверце есть знакомый. Сведи их в один день, и чаще всего оба уйдут сами. Кто с кем знаком, записано в журнале.
 - **В воскресенье** бей босса и трать купоны на привычки и еду.
 - **Если ложек на босса не хватит**, он заберет нервы. Кончатся нервы – конец игры. Хватит ли, видно под лентой «Босс».
 - Первая неделя учебная, памятка всегда под знаком «?». Пробел или щелчок ускоряет ночь, M выключает звук.
@@ -53,11 +54,11 @@ npm run perf           # кадры и память в Chrome (Windows)
 
 ---
 
-# Starting Monday
+## In English
 
 Put anything off. It won’t wait quietly.
 
-**Play: https://reyz24.github.io/starting-monday/** – in the browser, no install, no sign-up.
+**Play: https://reyz24.github.io/starting-monday/** – in the browser, no install, no sign-up. [Straight to the last month](https://reyz24.github.io/starting-monday/?from=may).
 
 A turn-based roguelike puzzle about procrastination. An ordinary week hangs on a fridge door. Every morning brings chores: dishes, the dentist, taxes, mom.
 You can put any of them off, but they grow, melt, blow up and meet their neighbors, and on Sunday whatever is left gets taped together into one boss. Vacation is 12 weeks away.
@@ -65,6 +66,7 @@ You can put any of them off, but they grow, melt, blow up and meet their neighbo
 - **Click** a chore to hit it with a spoon: one power for one spoon. You get 20 spoons a week.
 - **Drag** a chore to another day. The numbers show what it will grow into.
 - **The switch** turns off the light. At night you see who grew, who left and who met whom.
+- **A purple “?” by a chore’s head** means someone it knows is on the door. Put them on the same day, and most of the time both leave. The journal keeps track of who knows whom.
 - **On Sunday** beat the boss and spend coupons on habits and food.
 - **Short on spoons** for the boss? He takes your nerves. Run out of nerves and you lose. The forecast is right under the boss tape.
 - The first week is a tutorial, and the cheat sheet lives under “?”. Space or a click speeds up the night, M mutes the sound.
