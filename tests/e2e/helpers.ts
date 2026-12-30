@@ -5,10 +5,13 @@ import type { KindCode, Problem, State } from '../../src/core/types.ts';
 
 export interface CardInfo { x: number; y: number; left: number; top: number; right: number; bottom: number; form: number; shown: number; held: boolean; home: boolean }
 export interface Sm {
-  state: State; meta: Meta; speed: number; idle: boolean; playing: boolean; dragging: boolean; still: boolean;
+  state: State; meta: Meta; speed: number; frames: number; clock: { now: number }; idle: boolean; playing: boolean; dragging: boolean; still: boolean;
   card(id: number): CardInfo | null; load(s: State): void; day(d: number): { x: number; y: number }; at(x: number, y: number): { x: number; y: number }; cards: number[]; scene: string;
 }
 declare global { interface Window { __sm: Sm } }
+
+/** В GitHub Actions нет видеокарты: кадр рисует процессор, и те же сцены идут в разы дольше. */
+export const LONG = process.env.CI ? 8 : 1;
 
 let id = 1;
 export const prob = (code: KindCode, power: number, more: Partial<Problem> = {}): Problem => ({
@@ -44,7 +47,7 @@ export async function open(page: Page, state: State | null, meta: Partial<Meta> 
   return list;
 }
 export async function ready(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__sm?.idle, null, { timeout: 40_000 });
+  await page.waitForFunction(() => window.__sm?.idle, null, { timeout: 40_000 * LONG });
 }
 export const state = (page: Page): Promise<State> => page.evaluate(() => window.__sm.state);
 export async function card(page: Page, code: KindCode): Promise<CardInfo> {

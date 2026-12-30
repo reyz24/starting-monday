@@ -1,17 +1,19 @@
 import type { Page } from '@playwright/test';
 import type { KindCode, State } from '../../src/core/types.ts';
 import { KINDS } from '../../src/core/content.ts';
-import { clickAt, drag, hit, state } from './helpers.ts';
+import { LONG, clickAt, drag, hit, state } from './helpers.ts';
 
 export type Where = 'title' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end';
 /** Ждет, пока экран снова слушает игрока. */
 export async function where(page: Page): Promise<Where> {
-  await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 * LONG });
   return page.evaluate(() => window.__sm.scene as Where);
 }
 async function settle(page: Page): Promise<void> {
-  try { await page.waitForFunction(() => window.__sm.idle, null, { timeout: 30_000 }); } catch {
-    throw new Error(`сцена не закончилась: ${JSON.stringify(await page.evaluate(() => { const m = window.__sm; return { scene: m.scene, busy: (m as unknown as { busy: number }).busy, playing: m.playing, phase: m.state.phase, week: m.state.week, day: m.state.day, speed: m.speed }; }))}`);
+  const frames = (): Promise<number> => page.evaluate(() => window.__sm.frames);
+  const from = await frames(), limit = 30_000 * LONG;
+  try { await page.waitForFunction(() => window.__sm.idle, null, { timeout: limit }); } catch {
+    throw new Error(`сцена не закончилась, кадров за ${limit / 1000} с: ${await frames() - from}, ${JSON.stringify(await page.evaluate(() => { const m = window.__sm; return { scene: m.scene, busy: (m as unknown as { busy: number }).busy, playing: m.playing, phase: m.state.phase, week: m.state.week, day: m.state.day, speed: m.speed }; }))}`);
   }
 }
 

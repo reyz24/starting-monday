@@ -31,14 +31,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Видеокарты здесь нет, рисует процессор: делим тесты на части, чтобы шли одновременно.
-        part: ['--project=chromium --shard=1/4', '--project=chromium --shard=2/4', '--project=chromium --shard=3/4', '--project=chromium --shard=4/4', '--project=chromium-week', '--project=firefox', '--project=webkit']
+        # Видеокарты здесь нет, рисует процессор: делим тесты на части, чтобы шли одновременно, по одному на машину.
+        part:
+          - --project=chromium --shard=1/10
+          - --project=chromium --shard=2/10
+          - --project=chromium --shard=3/10
+          - --project=chromium --shard=4/10
+          - --project=chromium --shard=5/10
+          - --project=chromium --shard=6/10
+          - --project=chromium --shard=7/10
+          - --project=chromium --shard=8/10
+          - --project=chromium --shard=9/10
+          - --project=chromium --shard=10/10
+          - --project=chromium-week --shard=1/2
+          - --project=chromium-week --shard=2/2
+          - --project=firefox --shard=1/2
+          - --project=firefox --shard=2/2
+          - --project=webkit --shard=1/2
+          - --project=webkit --shard=2/2
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ contains(matrix.part, 'firefox') && 'firefox' || contains(matrix.part, 'webkit') && 'webkit' || 'chromium' }}
       - run: npm run build
       - run: npm run test:e2e -- ${{ matrix.part }}
       - if: failure()

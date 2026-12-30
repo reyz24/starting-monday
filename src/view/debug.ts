@@ -23,6 +23,8 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     get meta() { return game.meta; },
     get speed(): number { return clock.speed; },
     set speed(v: number) { clock.speed = v; },
+    /** Сколько кадров нарисовано: на медленной машине сцены меряют ими, а не секундами. */
+    get frames(): number { return clock.frames; },
     get still(): boolean { return clock.still; },
     get busy(): number { return busy(); },
     get idle(): boolean { const d = door(); return !!d && !d.playing && busy() === 0; },

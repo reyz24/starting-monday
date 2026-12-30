@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, clickAt, day, drag, hit, open, prob, ready, sleep, state, watch } from './helpers.ts';
+import { LONG, card, clickAt, day, drag, hit, open, prob, ready, sleep, state, watch } from './helpers.ts';
 import { playUntil, where } from './play.ts';
 
 test('новый игрок видит ночь с Мамой и Стоматологом не позже 50-й секунды', async ({ page }) => {
@@ -49,7 +49,8 @@ test('подсказку нельзя обойти, но она не ломае�
   await page.waitForFunction(() => window.__sm.idle && window.__sm.state.cells[0]!.some((p) => p.code === 'dentist'));
   await drag(page, 'dentist', 4);
   await ready(page);
-  expect((await card(page, 'dentist')).home).toBe(true);
+  // На место дело возвращает пружина: idle ее не ждет.
+  await expect.poll(async () => (await card(page, 'dentist')).home).toBe(true);
   expect((await state(page)).cells[0]).toHaveLength(1);
 });
 
@@ -75,7 +76,7 @@ test('второй заход начинается без подсказок, ж
 });
 
 test('на английских экранах нет кириллицы', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 400_000 : 120_000);
+  test.setTimeout(120_000 * LONG);
   const settings = { sound: 1, music: 1, calm: true, still: null, lang: 'en' as const };
   const errors = await open(page, { ...day(4, { 4: [prob('dishes', 1, { sticker: 'urgent' }), prob('gym', 4, { sticker: 'envelope' })], 5: [prob('lift', 3), prob('drill', 2)], 6: [prob('mom', 2), prob('tax', 3)] }), habits: ['list', 'ladle'], foods: ['coffee', 'ice'], coupons: 30 }, { runs: 1, journal: ['mom+dentist', 'lift+drill'], settings });
   await page.evaluate(() => { window.__sm.speed = 5; });
@@ -89,7 +90,7 @@ test('на английских экранах нет кириллицы', async
   // Поражение и лист настроек.
   const lost = { ...day(6, {}, { nerves: 1, spoons: 0, foods: [] }), phase: 'boss' as const, boss: { power: 9, max: 9, coupons: 0, from: [{ id: 1, code: 'mom' as const, power: 9, parts: ['mom' as const] }] } };
   await page.evaluate((s) => window.__sm.load(s), lost);
-  await page.waitForFunction(() => window.__sm?.scene === 'end', null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.__sm?.scene === 'end', null, { timeout: 30_000 * LONG });
   await page.waitForTimeout(500);
   const texts = await page.evaluate(() => (window.__sm as unknown as { texts(): string[] }).texts());
   expect(texts.length).toBeGreaterThan(30);

@@ -8,6 +8,8 @@ export const clock = {
   boost: 1,
   /** Секунды игрового времени. */
   now: 0,
+  /** Сколько кадров прошло. */
+  frames: 0,
   /** Шаг кадра в секундах, уже со скоростью и замедлением. */
   dt: 0,
   /** «Меньше движения». */
@@ -57,6 +59,7 @@ export function tick(ms: number): void {
   if (slowLeft > 0) { slowLeft -= ms * speed; g *= slowRate; }
   clock.dt = g / 1000;
   clock.now += clock.dt;
+  clock.frames++;
   for (const t of tweens) {
     t.left -= clock.rush ? Infinity : g;
     const k = t.left <= 0 ? 1 : 1 - t.left / t.ms;

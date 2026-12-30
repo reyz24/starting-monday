@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, day, open, prob, ready, state } from './helpers.ts';
+import { LONG, card, day, open, prob, ready, state } from './helpers.ts';
 
 test('телефон в портрете просит повернуть экран, в альбоме игра идет пальцем', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -39,7 +39,7 @@ test('еду можно бросить в дело, кофе работает в
   expect((await state(page)).spoons).toBe(3);
   for (let i = 0; i < 3; i++) await page.mouse.click(b.x, b.y);
   // Удары кончились: босс кусает на оставшиеся 4.
-  await page.waitForFunction(() => window.__sm.state.phase === 'shop', null, { timeout: 15_000 });
+  await page.waitForFunction(() => window.__sm.state.phase === 'shop', null, { timeout: 15_000 * LONG });
   const s = await state(page);
   expect([s.nerves, s.coupons]).toEqual([6, 2]);
 });

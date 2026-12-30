@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { KindCode } from '../../src/core/types.ts';
-import { card, clickAt, day, open, prob, ready, state } from './helpers.ts';
+import { LONG, card, clickAt, day, open, prob, ready, state } from './helpers.ts';
 import { where } from './play.ts';
 
 const many = (n: number): KindCode[] => (['dentist', 'mom', 'tax', 'uncle', 'nephew', 'clean', 'gym', 'zucchini', 'guests', 'leak', 'update', 'fence'] as KindCode[]).slice(0, n);
@@ -39,7 +39,7 @@ test('четыре экрана: день, ночь, воскресенье, х�
   const at = await page.evaluate(() => window.__sm.at(836, 470));
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
-  await page.waitForFunction(() => window.__sm.state.phase === 'shop', null, { timeout: 20_000 });
+  await page.waitForFunction(() => window.__sm.state.phase === 'shop', null, { timeout: 20_000 * LONG });
   await page.mouse.up();
   await page.waitForFunction(() => window.__sm.scene === 'photo');
   await ready(page);
@@ -77,7 +77,7 @@ test('пластик: покой, перенос, шлепок – ноги на
   const errors = await open(page, day(4, { 4: [prob('mom', 9), prob('password', 9)] }));
   await page.waitForTimeout(1200);
   const vinyl = (): Promise<boolean> => page.evaluate(() => { const d = (window.__sm as unknown as { door(): { cards: Map<number, { actor: { vinyl: boolean } }> } }).door(); return [...d.cards.values()].every((c) => c.actor.vinyl); });
-  await expect.poll(vinyl, { timeout: 15_000 }).toBe(true);
+  await expect.poll(vinyl, { timeout: 15_000 * LONG }).toBe(true);
   await page.screenshot({ path: 'test-shots/vinyl-rest.png' });
   const c = await card(page, 'mom');
   await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + 30, c.y); await page.mouse.move(c.x + 380, c.y - 20, { steps: 3 });

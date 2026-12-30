@@ -6,11 +6,13 @@ const gpu = ci ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--i
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: ci ? 180_000 : 60_000,
+  timeout: ci ? 600_000 : 60_000,
   retries: ci ? 1 : 0,
-  workers: ci ? 2 : 6,
+  // Две игры сразу делят один процессор, и кадры идут вдвое реже: в GitHub на машину один тест.
+  workers: ci ? 1 : 6,
   fullyParallel: true,
   reporter: [['list']],
+  expect: { timeout: ci ? 30_000 : 5_000 },
   use: { baseURL: 'http://localhost:5173', viewport: { width: 1280, height: 720 }, trace: 'off' },
   webServer: { command: ci ? 'npx vite preview --port 5173 --strictPort' : 'npx vite', url: 'http://localhost:5173', reuseExistingServer: !ci },
   projects: [

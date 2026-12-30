@@ -57,9 +57,11 @@ test('вкладка уснула посреди ночи на минуту: с�
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  const t = Date.now();
+  // Считаем игровое время, а не часы: с догоном проходит меньше секунды, без него ночь идет почти восемь.
+  const now = (): Promise<number> => page.evaluate(() => window.__sm.clock.now);
+  const woke = await now();
   expect(await where(page)).toBe('day');
-  expect(Date.now() - t).toBeLessThan(6000);
+  expect(await now() - woke).toBeLessThan(4);
   await ready(page);
   expect(await state(page)).toEqual(next);
   expect((await audio(page)).count - before).toBeLessThan(8);
