@@ -1,6 +1,6 @@
 // Открытый холодильник: две полки, цены на билетиках, другие полки за купон.
 import { Container, Sprite } from 'pixi.js';
-import { PRICES } from '../core/content.ts';
+import { MAX_FOODS, MAX_HABITS, PRICES } from '../core/content.ts';
 import { refuse } from '../core/rules.ts';
 import type { Food, Habit } from '../core/types.ts';
 import { T } from '../i18n/index.ts';
@@ -14,6 +14,7 @@ import { label, magnetText, paint, cached, plate, setLabel, sprite, textTexture 
 
 const PLACES = [{ x: 520, y: 372, card: 454 }, { x: 1080, y: 372, card: 454 }, { x: 520, y: 732, card: 814 }, { x: 1080, y: 732, card: 814 }];
 
+interface Own { root: Container; item: Habit | Food; x: number; y: number }
 interface Offer { root: Container; toy: Container; item: Habit | Food; bounce: Spring; phase: number; price: Sprite }
 
 export class Shop extends Scene {
@@ -23,6 +24,13 @@ export class Shop extends Scene {
   private readonly coupons = sprite(magnetText('0', 66, '#FF6FB1'));
   private readonly pop = new Spring(1, 5, 0.3);
   private readonly owned = new Container();
+  /** Свои вещи сверху, слева направо, как нарисованы. */
+  private own: Own[] = [];
+  /** Карточка своей вещи: какая вещь, до какого времени висит. */
+  private readonly tip = new Container();
+  private tipOf: Own | null = null;
+  private tipUntil = Infinity;
+  private choices: { item: Habit | Food; x: number; y: number }[] = [];
   private readonly offs: (() => void)[] = [];
   private asking: Scene | null = null;
   private reroll!: Button;
@@ -61,9 +69,11 @@ export class Shop extends Scene {
       this.root.addChild(p, t);
     }
     // Прозрачная зона под всем экраном: клики не проваливаются на дверцу.
-    this.zone({ z: 49, hit: () => true, cursor: 'default' });
+    this.zone({ z: 49, hit: () => true, cursor: 'default', tap: () => this.hideTip() });
     this.reroll = this.button(T.shop.reroll, 1455, 589, 214, 58, BLUE, 60, () => this.newShelves());
     this.button(T.shop.leave, 1455, 679, 214, 58, RED, 60, () => this.leave());
+    for (let i = 0; i < MAX_HABITS + MAX_FOODS; i++) this.ownZone(i);
+    this.root.addChild(this.tip);
     this.offs.push(onFrame((dt) => this.update(dt)));
     this.fill(true);
 
@@ -132,15 +142,9 @@ export class Shop extends Scene {
     // Вещь стоит на стекле: низ рисунка – на полке.
     toy.addChild(pic); pic.position.set(-(f.x + w / 2) * k, -(f.y + h) * k);
     toy.position.set(p.x, p.y + 2);
-    const text = T.goods[item];
-    const card = sprite(plate(430, 104, 16, '#ffffff'));
-    card.position.set(p.x, p.card);
-    const name = sprite(textTexture(text.name, { size: 29, color: '#1E1B2E', align: 'left', wrap: 380, fit: 34 }));
-    const about = sprite(textTexture(text.text, { size: 20, color: '#5a5676', weight: 700, align: 'left', wrap: 384, fit: 50, line: 1.14 }));
-    name.position.set(p.x - 191, p.card - 22); about.position.set(p.x - 191, p.card + 22);
     const ticket = ui('coupon'); ticket.position.set(p.x + 207, p.card - 50); ticket.rotation = 0.16; ticket.scale.set(ticket.scale.x * 0.86);
     const price = sprite(magnetText(String(PRICES[item]), 48, '#FF6FB1')); price.position.set(p.x + 255, p.card - 24); price.rotation = 0.1;
-    root.addChild(shade, toy, card, name, about, ticket, price);
+    root.addChild(shade, toy, ...this.about(item, p.x, p.card), ticket, price);
     this.shelf.addChild(root);
     const o: Offer = { root, toy, item, bounce: new Spring(1, 4, 0.28), phase: i * 0.31, price };
     root.alpha = 0;
@@ -155,20 +159,61 @@ export class Shop extends Scene {
     return o;
   }
 
+  /** Белая карточка вещи: имя и что она делает. Одна и та же на полке и у своих вещей, чтобы их сравнивать. */
+  private about(item: Habit | Food, x: number, y: number): Sprite[] {
+    const text = T.goods[item];
+    const card = sprite(plate(430, 104, 16, '#ffffff'));
+    const name = sprite(textTexture(text.name, { size: 29, color: '#1E1B2E', align: 'left', wrap: 380, fit: 34 }));
+    const about = sprite(textTexture(text.text, { size: 20, color: '#5a5676', weight: 700, align: 'left', wrap: 384, fit: 50, line: 1.14 }));
+    card.position.set(x, y); name.position.set(x - 191, y - 22); about.position.set(x - 191, y + 22);
+    return [card, name, about];
+  }
+
+  /** Своя вещь номер i: мышью объясняет себя, пока курсор на ней, пальцем – по нажатию. */
+  private ownZone(i: number): void {
+    let over = false;
+    this.zone({
+      z: 56, cursor: 'help',
+      hit: (x, y) => { const o = this.own[i]; return !!o && !this.asking && Math.abs(x - o.x) <= 31 && Math.abs(y - o.y) <= 42; },
+      hover: (on) => { over = on; if (on) this.showTip(this.own[i]!); else this.hideTip(); },
+      tap: () => { if (!over) this.showTip(this.own[i]!, 5); },
+    });
+  }
+  private showTip(o: Own, seconds = Infinity): void {
+    this.hideTip();
+    this.tipOf = o;
+    this.tipUntil = clock.now + seconds;
+    this.tip.addChild(...this.about(o.item, o.x, 200));
+    o.root.scale.set(1.18);
+  }
+  private hideTip(): void {
+    if (this.tipOf && !this.tipOf.root.destroyed) this.tipOf.root.scale.set(1);
+    this.tipOf = null;
+    this.tip.removeChildren().forEach((c) => c.destroy());
+  }
+  /** Что на экране: для тестов. */
+  look() { return { owned: this.own.map(({ item, x, y }) => ({ item, x, y })), tip: this.tipOf?.item ?? null, choices: this.choices }; }
+
   private refresh(): void {
     const s = this.door.state;
     setLabel(this.coupons, magnetText(String(s.coupons), 66, '#FF6FB1'));
     this.offers.forEach((o, i) => { if (o) { const poor = refuse(s, { t: 'buy', offer: i }) === 'noCoupons'; o.price.tint = poor ? 0xb9b2c6 : 0xffffff; o.toy.alpha = poor ? 0.62 : 1; } });
     const can = !refuse(s, { t: 'reroll' });
     this.reroll.root.alpha = can ? 1 : 0.5;
-    // Что уже есть: снизу слева, рядом с полками.
+    // Что уже есть: сверху, рядом с купонами. Ряд мог сдвинуться под курсором: карточка идет за вещью, на которую он теперь показывает.
+    const tip = this.tipOf, until = this.tipUntil;
+    this.hideTip();
     this.owned.removeChildren().forEach((c) => c.destroy({ children: true }));
-    [...s.habits, ...s.foods].forEach((g, i) => {
-      const isFood = i >= s.habits.length;
-      const x = put('goods', g); x.scale.set(x.scale.x * 0.4);
-      x.position.set(300 + i * 62 + (isFood ? 26 : 0), 92);
-      this.owned.addChild(x);
+    this.own = [...s.habits, ...s.foods].map((item, i) => {
+      const root = new Container(), pic = put('goods', item), x = 300 + i * 62 + (i >= s.habits.length ? 26 : 0), y = 92;
+      pic.scale.set(pic.scale.x * 0.4);
+      root.addChild(pic); root.position.set(x, y);
+      this.owned.addChild(root);
+      return { root, item, x, y };
     });
+    const { pointer } = this.input;
+    const now = tip && this.own.find((o) => Math.abs(pointer.x - o.x) <= 31 && Math.abs(pointer.y - o.y) <= 42);
+    if (now) this.showTip(now, until - clock.now);
   }
 
   private buy(i: number, replace?: number): void {
@@ -204,6 +249,7 @@ export class Shop extends Scene {
 
   /** Места нет: какую вещь убрать. */
   private ask(i: number): void {
+    this.hideTip();
     const s = this.door.state;
     const habits = i < 2;
     const list = habits ? s.habits : s.foods;
@@ -212,24 +258,27 @@ export class Shop extends Scene {
     this.root.addChild(q.root);
     q.root.addChild(sprite(cached('shade', () => paint(40, 40, 20, 20, (g) => { g.fillStyle = 'rgba(18,35,63,.55)'; g.fillRect(-20, -20, 40, 40); }, 1))));
     q.root.children[0]!.position.set(800, 450); q.root.children[0]!.scale.set(100);
-    const board = sprite(plate(Math.max(620, list.length * 176 + 60), 390, 24, '#FFFBF0', { shadow: 3 })); board.position.set(800, 450);
-    const title = label(habits ? T.shop.replaceHabit : T.shop.replaceFood, { size: 34, color: '#1E1B2E' }); title.position.set(800, 304);
+    const board = sprite(plate(Math.max(620, list.length * 240 + 60), 520, 24, '#FFFBF0', { shadow: 3 })); board.position.set(800, 450);
+    const title = label(habits ? T.shop.replaceHabit : T.shop.replaceFood, { size: 34, color: '#1E1B2E' }); title.position.set(800, 238);
     q.root.addChild(board, title);
     q.zone({ z: 80, hit: () => true, cursor: 'default' });
-    const close = (): void => { q.destroy(); this.asking = null; };
+    const close = (): void => { q.destroy(); this.asking = null; this.choices = []; };
+    this.choices = list.map((item, n) => ({ item, x: 800 + (n - (list.length - 1) / 2) * 240, y: 366 }));
     list.forEach((g, n) => {
-      const x = 800 + (n - (list.length - 1) / 2) * 176;
-      const root = new Container(); root.position.set(x, 430);
+      const { x, y } = this.choices[n]!;
+      const root = new Container(); root.position.set(x, y);
       const pic = put('goods', g); pic.scale.set(pic.scale.x * 0.95);
-      const name = sprite(textTexture(T.goods[g].name, { size: 19, color: '#5a5676', wrap: 160, fit: 46 })); name.y = 96;
-      root.addChild(pic, name); q.root.addChild(root);
-      q.zone({ z: 85, cursor: 'pointer', hit: inRect(x - 84, 345, 168, 210), hover: (on) => { root.scale.set(on ? 1.08 : 1); }, tap: () => { close(); this.buy(i, n); } });
+      const name = sprite(textTexture(T.goods[g].name, { size: 22, color: '#1E1B2E', wrap: 218, fit: 30 })); name.y = 96;
+      const about = sprite(textTexture(T.goods[g].text, { size: 20, color: '#5a5676', weight: 700, wrap: 218, fit: 110, line: 1.14 })); about.y = 116 + about.height / 2;
+      root.addChild(pic, name, about); q.root.addChild(root);
+      q.zone({ z: 85, cursor: 'pointer', hit: inRect(x - 114, y - 85, 228, 312), hover: (on) => { root.scale.set(on ? 1.08 : 1); }, tap: () => { close(); this.buy(i, n); } });
     });
-    q.button(T.shop.cancel, 800, 596, 300, 54, GREY, 86, close, 22);
+    q.button(T.shop.cancel, 800, 662, 300, 54, GREY, 86, close, 22);
   }
 
   private update(dt: number): void {
     this.coupons.scale.set(this.pop.step(dt));
+    if (clock.now > this.tipUntil) this.hideTip();
     for (const o of this.offers) {
       if (!o || o.toy.destroyed) continue;
       const q = o.bounce.step(dt), b = Math.sin((clock.now / 2.8 + o.phase) * Math.PI * 2);
