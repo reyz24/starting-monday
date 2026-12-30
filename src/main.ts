@@ -9,7 +9,9 @@ import { Flow } from './view/flow.ts';
 import { loadFonts } from './view/fonts.ts';
 import { Game } from './view/game.ts';
 import { Input } from './view/input.ts';
-import { applyShake, clock, tick } from './view/juice.ts';
+import { sfx } from './view/audio.ts';
+import { applyShake, clock, tick, tween } from './view/juice.ts';
+import { label } from './view/text.ts';
 import { makeShapes } from './view/particles.ts';
 import { menuSheet, type Host } from './view/sheets.ts';
 import { Title } from './view/title.ts';
@@ -32,6 +34,7 @@ rotate.id = 'rotate';
 document.body.appendChild(rotate);
 
 function applySettings(): void {
+  sfx.volumes(game.meta.settings.sound, game.meta.settings.music);
   clock.still = game.meta.settings.still ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 function applyLang(l: Lang): void {
@@ -64,6 +67,7 @@ function leave(): void {
 function showTitle(): void {
   title?.destroy();
   leave();
+  sfx.setMood('day');
   title = new Title(host, (fresh) => { void play(fresh); });
   // Темы марта грузятся, пока игрок смотрит на дверцу.
   void loadRest(['home', 'health', 'family', 'goods', 'bg-night']);
@@ -84,8 +88,27 @@ async function play(fresh: boolean): Promise<void> {
   void loadRest(atlasesFor(game.state).map((n) => `${n}-n`));
 }
 
+input.onFirst = () => sfx.unlock();
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyM' || e.repeat) return;
+  const s = label(sfx.toggle() ? T.menu.soundOff : T.menu.soundOn, { size: 34, color: '#ffffff', outline: '#12233f' });
+  s.position.set(800, 860);
+  layer.addChild(s);
+  void tween(1300, (k) => { s.alpha = Math.min(1, (1 - k) * 3); }).then(() => s.destroy());
+});
+
+// Вкладку свернули: звук молчит, время стоит. Вернулись не сразу – сцена догоняет состояние одним махом.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  sfx.sleep(document.hidden);
+  if (document.hidden) { hiddenAt = performance.now(); return; }
+  if (performance.now() - hiddenAt > 3000 && door?.playing) clock.rush = true;
+});
+
 stage.app.ticker.add((t) => {
   tick(t.elapsedMS);
+  if (clock.rush && !door?.playing) clock.rush = false;
+  sfx.update();
   applyShake(stage.root, -stage.view.x * stage.view.scale, -stage.view.y * stage.view.scale);
 });
 installDebug(stage, game, () => door, input);

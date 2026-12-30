@@ -1,6 +1,6 @@
 // Дверца холодильника: день, ночь и босс происходят на одном экране.
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { MAX_FOODS, MAX_HABITS, SUNDAY } from '../core/content.ts';
+import { KINDS, MAX_FOODS, MAX_HABITS, SUNDAY } from '../core/content.ts';
 import { NEEDS_TARGET } from '../core/items.ts';
 import { forecast } from '../core/preview.ts';
 import { arrivalsFor, refuse } from '../core/rules.ts';
@@ -475,6 +475,7 @@ export class Door {
   private letGo(c: Card): void {
     this.held = null;
     c.held = false;
+    if (this.pinned === c && this.state.tutor !== 1) this.pinned = null;
     c.x.hz = c.y.hz = 3.6; c.x.damp = c.y.damp = 0.62;
     c.lift.to = 0;
     this.hideHints();
@@ -519,6 +520,9 @@ export class Door {
     this.hot = -2;
     this.heat(-1);
   }
+  /** Прогноз без переноса: обучение показывает, во что вырастет Стоматолог. */
+  showForecast(c: Card | null): void { if (this.held) return; if (c) { this.showHints(c); this.pinned = c; } else if (this.pinned) { this.pinned = null; this.hideHints(); } }
+  private pinned: Card | null = null;
   private heat(day: number): void {
     if (day === this.hot) return;
     this.hot = day;
@@ -540,6 +544,7 @@ export class Door {
     this.hot = -1;
     this.highlight(-1);
     this.drawTomorrow();
+    if (this.pinned && !this.pinned.gone && this.state.tutor === 1 && !this.held) this.showHints(this.pinned);
   }
 
   // ---------- еда ----------
@@ -607,6 +612,7 @@ export class Door {
       await tween(260, (k) => { if (!c.held && !c.gone) { c.y.x = y - 620 * (1 - k); c.y.v = 0; } }, ease.in);
       if (c.gone) return;
       sfx.play('magnet', c.shown);
+      if (KINDS[c.p.code].nature === 'bomb3' && !c.hidden) sfx.play('fuse');
       c.actor?.squish(0.72);
       this.fx.burst('dot', 5, c.slot.x, c.slot.feet, ['#ffffff'], 160, 30);
     }));
@@ -646,14 +652,18 @@ export class Door {
   say(key: NoteKey, force = false): void {
     const s = this.state;
     const day = s.week * 10 + s.day;
-    if (!force && (this.noteDay === day || s.tutor < 3)) return;
+    // В первую неделю говорит обучение, остальные записки ждут.
+    if (s.scripted && s.week === 1 && s.phase === 'day') return;
+    if (!force && this.noteDay === day) return;
     if (!force) this.noteDay = day;
     const list = T.notes[key];
     this.hud.note(list[Math.floor(Math.random() * list.length)]!);
   }
 
   /** Сменился язык: все надписи заново. */
+  onRelabel: () => void = () => {};
   relabel(): void {
+    this.onRelabel();
     this.hud.set(this.state);
     this.cal.redraw();
     this.tomorrowKey = '';

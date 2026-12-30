@@ -8,6 +8,7 @@ import { BossScene } from './boss.ts';
 import type { Door } from './door.ts';
 import { Night } from './night.ts';
 import { Shop } from './shop.ts';
+import { Tutor } from './tutor.ts';
 import { magnetText, plate, sprite, textTexture } from './text.ts';
 import { EndScene } from './end.ts';
 import { clock, ease, forget, tween, wait } from './juice.ts';
@@ -17,9 +18,11 @@ export class Flow {
   readonly door: Door;
   private readonly scenes = new Set<Scene>();
   private readonly night: Night;
+  private readonly tutor: Tutor;
   constructor(door: Door) {
     this.door = door;
     this.night = new Night(door);
+    this.tutor = new Tutor(door);
     // Пробел или щелчок ускоряет сцену в 4 раза.
     door.input.intercept = () => { if (!door.playing) return false; clock.boost = 4; return true; };
     window.addEventListener('keydown', this.onKey);
@@ -38,6 +41,7 @@ export class Flow {
     for (const s of this.scenes) s.destroy();
     this.scenes.clear();
     this.night.stop();
+    this.tutor.stop();
     this.door.destroy();
   }
 
@@ -58,6 +62,7 @@ export class Flow {
     const { door } = this;
     door.playing = true;
     door.mark = 'day';
+    sfx.setMood('day');
     door.setNight(false);
     door.hud.set(door.state);
     if (door.state.phase === 'boss') return this.sunday(events);
@@ -80,6 +85,7 @@ export class Flow {
     const { door } = this;
     door.playing = true;
     door.hud.canSleep = false;
+    sfx.setMood('sunday');
     if (door.cal.today !== 6) await door.cal.go(6);
     door.hud.set(door.state);
     const boss = this.open(new BossScene(door, this.night));
@@ -93,6 +99,7 @@ export class Flow {
     door.playing = true;
     clock.boost = 1;
     door.hud.set(door.state);
+    sfx.setMood('day');
     const shop = this.open(new Shop(door));
     const open = shop.play();
     // Под распахнутой дверцей уже новая неделя.
@@ -134,6 +141,7 @@ export class Flow {
   private async end(before?: BossScene): Promise<void> {
     const { door } = this;
     door.playing = true;
+    sfx.setMood('day');
     const scene = this.open(new EndScene(door));
     const choice = await scene.play();
     if (choice === 'retry') door.game.retry(); else door.game.start();
@@ -152,6 +160,7 @@ export class Flow {
     door.playing = true;
     const night = door.game.do({ t: 'endDay' }).events;
     const next = door.game.do({ t: 'startDay' }).events;
+    sfx.setMood('night');
     await this.night.play(night);
     clock.boost = 1;
     await this.morning(next);

@@ -6,7 +6,7 @@ import type { KindCode, Problem, State } from '../../src/core/types.ts';
 export interface CardInfo { x: number; y: number; left: number; top: number; right: number; bottom: number; form: number; shown: number; held: boolean; home: boolean }
 export interface Sm {
   state: State; meta: Meta; speed: number; idle: boolean; playing: boolean; dragging: boolean; still: boolean;
-  card(id: number): CardInfo | null; day(d: number): { x: number; y: number }; at(x: number, y: number): { x: number; y: number }; cards: number[]; scene: string;
+  card(id: number): CardInfo | null; load(s: State): void; day(d: number): { x: number; y: number }; at(x: number, y: number): { x: number; y: number }; cards: number[]; scene: string;
 }
 declare global { interface Window { __sm: Sm } }
 

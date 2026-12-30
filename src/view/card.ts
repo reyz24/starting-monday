@@ -8,7 +8,7 @@ import { T, lang } from '../i18n/index.ts';
 import { Actor, shadowOf } from './actor.ts';
 import { castInfo, ui } from './assets.ts';
 import { sfx } from './audio.ts';
-import { Spring, clamp, clock, tween } from './juice.ts';
+import { Spring, clamp, clock, shake, tween } from './juice.ts';
 import { growOf, type Body, type Slot } from './layout.ts';
 import type { Particles } from './particles.ts';
 import { cached, glowText, label, magnetText, paint, setLabel, sprite, tape, textTexture, widthOf } from './text.ts';
@@ -193,10 +193,10 @@ export class Card {
     const next = formOf(this.p.code, n);
     this.pop.x = 1.45;
     if (this.hidden || next === was) { if (this.actor) this.actor.tremble = n >= 16 ? 1.6 : next === 3 ? 1 : 0; this.refresh(s); return; }
-    void this.morph(next > was, s, fx);
+    void this.morph(next > was, next, s, fx);
   }
 
-  private async morph(up: boolean, s: Pick<State, 'habits'>, fx: Particles): Promise<void> {
+  private async morph(up: boolean, next: number, s: Pick<State, 'habits'>, fx: Particles): Promise<void> {
     const turn = ++this.morphing;
     this.refresh(s);
     const a = this.actor;
@@ -206,6 +206,8 @@ export class Card {
     const b = this.actor!;
     b.squash.x = 0.55; b.squash.to = 1;
     sfx.play(up ? 'formUp' : 'formDown', this.shown);
+    // Чудовище один раз рычит и трясет клетку.
+    if (up && next === 3) shake(5);
     if (up) fx.burst('flake', 20, this.center.x, this.center.y, themeColors(this.p.code), 520, 40);
     else b.ashamed = clock.now + 1;
   }

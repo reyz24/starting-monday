@@ -24,6 +24,8 @@ export function paint(w: number, h: number, ox: number, oy: number, draw: (g: Ct
   return new Texture({ source, defaultAnchor: { x: (ox * res) / c.width, y: (oy * res) / c.height } });
 }
 const cache = new Map<string, Texture>();
+/** Все надписи, которые рисовались: тест ищет в них чужой язык. */
+export const drawnTexts = (): string[] => [...cache.keys()];
 export function cached(key: string, make: () => Texture): Texture {
   let t = cache.get(key);
   if (!t) cache.set(key, (t = make()));

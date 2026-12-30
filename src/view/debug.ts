@@ -5,12 +5,13 @@ import type { Stage } from './app.ts';
 import type { Door } from './door.ts';
 import type { Game } from './game.ts';
 import type { Input } from './input.ts';
-import { busy, clock } from './juice.ts';
+import { loudness, sfx } from './audio.ts';
+import { busy, clock, shaking } from './juice.ts';
 import { Container, Graphics } from 'pixi.js';
 import { KIND_LIST, THEME_LIST } from '../core/content.ts';
 import { Actor } from './actor.ts';
 import { loadAtlas } from './assets.ts';
-import { label } from './text.ts';
+import { drawnTexts, label } from './text.ts';
 
 export const debugOn = new URLSearchParams(location.search).get('debug') === '1';
 
@@ -41,6 +42,8 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
       return { ...toPage(slot.x, slot.feet - (b[3] * slot.k) / 2), left: top.x, top: top.y, right: end.x, bottom: end.y, form: c.form, shown: c.shown, held: c.held, home: Math.hypot(c.x.x - slot.x, c.y.x - (slot.feet - c.feet * slot.k)) < 3 };
     },
     day(d: number) { const r = door()!.cal.cols[d]!; return toPage(r.x + r.w / 2, 480); },
+    get audio() { return { on: !!sfx.ctx, state: sfx.ctx?.state ?? 'none', ...sfx.log }; },
+    texts: drawnTexts, loudness, get shaking(): number { return shaking(); }, get rush(): boolean { return clock.rush; },
     /** Лист всех персонажей из атласов, в раскладке style/cast.png. */
     cast: () => showCast(stage),
     get cards(): number[] { return [...(door()?.cards.keys() ?? [])]; },
