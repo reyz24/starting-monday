@@ -2,7 +2,7 @@
 import { Container } from 'pixi.js';
 import type { GameEvent } from '../core/types.ts';
 import { T } from '../i18n/index.ts';
-import { atlasesFor, loadAtlas, loadRest } from './assets.ts';
+import { atlasesFor, bakeNight, keepOnly, loadAtlas, loadRelief } from './assets.ts';
 import { sfx } from './audio.ts';
 import { BossScene } from './boss.ts';
 import type { Door } from './door.ts';
@@ -66,6 +66,8 @@ export class Flow {
     door.setNight(false);
     door.hud.set(door.state);
     if (door.state.phase === 'boss') return this.sunday(events);
+    // Картинки сегодняшних дел обязаны быть на месте: в первую неделю приходят и чужие темы.
+    await Promise.all(atlasesFor(door.state).map(loadAtlas));
     // Дела, дожившие до сегодня, выходят вперед вместе с колонкой.
     await door.cal.go(door.state.day, door.cal.today === door.state.day);
     const early = events.filter((e) => e.t === 'done');
@@ -112,9 +114,16 @@ export class Flow {
     door.sync(true);
     const month = events.find((e) => e.t === 'month');
     if (month?.t === 'month') await this.month(month.month);
-    void loadRest(atlasesFor(door.state).flatMap((n) => [n, `${n}-n`]));
-    await Promise.all(atlasesFor(door.state).map(loadAtlas));
+    await this.prepare();
     await this.morning(door.game.do({ t: 'startDay' }).events);
+  }
+
+  /** Темы месяца на месте, лишние освобождают память. */
+  private async prepare(): Promise<void> {
+    const themes = atlasesFor(this.door.state);
+    keepOnly(themes);
+    await Promise.all(themes.map(loadAtlas));
+    void loadRelief(themes).then(() => bakeNight(themes));
   }
 
   /** Новый месяц: крупная бумажка с тем, что изменилось. */
@@ -148,6 +157,7 @@ export class Flow {
     await Promise.all(atlasesFor(door.state).map(loadAtlas));
     this.shut(before);
     this.shut(scene);
+    void this.prepare();
     door.hud.faces('egg');
     door.setNight(false);
     void door.cal.go(0, true);

@@ -32,7 +32,10 @@ export const castKeys = (): string[] => Object.keys(art.cast);
 export const atlasFrames = (atlas: string): string[] => Object.keys(art.atlases[atlas]!.frames);
 export const atlasOf = (castKey: string): Theme => themeOf.get(castKey.slice(0, castKey.indexOf('-')))!;
 
-export async function loadIndex(): Promise<void> { art = (await (await fetch(`${base}art.json`)).json()) as Art; }
+export async function loadIndex(): Promise<void> {
+  // Без отдельного потока: распаковка и так не занимает главный, а загрузку видно браузеру и замерам.
+  Assets.setPreferences({ preferWorkers: false });
+  art = (await (await fetch(`${base}art.json`)).json()) as Art; }
 
 export function loadAtlas(name: string): Promise<void> {
   let job = loading.get(name);
@@ -75,11 +78,38 @@ export function atlasesFor(s: State): Theme[] {
   const codes = [...s.cells.flat().flatMap((p) => [p.code, ...p.parts]), ...(s.boss?.from ?? []).flatMap((p) => [p.code, ...p.parts])];
   return [...new Set([...themesOf(s.themes, s.week), ...codes.map((c) => themeOf.get(c)!)])];
 }
-/** Остальное догружаем в фоне, по одному, чтобы не мешать игре. */
-export async function loadRest(first: readonly string[] = []): Promise<void> {
-  const relief = plastic.on ? THEME_LIST.map((t) => `${t}-n`) : [];
-  for (const name of [...first.filter((n) => plastic.on || !n.endsWith('-n')), 'bg-shop', ...THEME_LIST, ...relief]) { try { await loadAtlas(name); } catch { /* попробуем, когда понадобится */ } }
+/** Рельеф тем, которые сейчас на дверце: с ним дела становятся пластиковыми. */
+export async function loadRelief(themes: readonly string[]): Promise<void> {
+  if (!plastic.on) return;
+  for (const t of themes) { try { await loadAtlas(`${t}-n`); } catch { /* останутся спрайты */ } }
 }
+/** Остальное только скачиваем: распакованные картинки занимают десятки мегабайт, их держим для текущего месяца. */
+const warmed = new Set<string>();
+export async function warm(names: readonly string[]): Promise<void> {
+  for (const n of names) {
+    if (warmed.has(n) || loading.has(n)) continue;
+    warmed.add(n);
+    try { await (await fetch(`${base}${n}.webp`, { priority: 'low' } as RequestInit)).arrayBuffer(); } catch { warmed.delete(n); }
+  }
+}
+export const warmAll = (): Promise<void> => warm(['goods', 'bg-shop', ...THEME_LIST, ...(plastic.on ? THEME_LIST.map((t) => `${t}-n`) : [])]);
+
+/** Новый месяц: темы, которых больше нет на дверце, освобождают память. */
+export function keepOnly(themes: readonly string[]): void {
+  for (const name of THEME_LIST) {
+    if (themes.includes(name)) continue;
+    for (const n of [name, `${name}-n`]) {
+      if (!sources.has(n)) continue;
+      sources.delete(n);
+      loading.delete(n);
+      for (const id of [...pieces.keys()]) if (id.startsWith(`${n}:`)) pieces.delete(id);
+      void Assets.unload(`${base}${n}.webp`);
+    }
+    for (const f of onForget) f(name);
+  }
+  forgetNight(themes);
+}
+export const onForget: ((theme: string) => void)[] = [];
 
 // ---------- ночь ----------
 
@@ -116,6 +146,15 @@ export function nightTexture(atlas: string, key: string): Texture {
     nightPieces.set(id, t);
   }
   return t;
+}
+/** Печет ночные копии заранее, по одной, чтобы первая ночь не запнулась. */
+export async function bakeNight(themes: readonly string[]): Promise<void> {
+  for (const t of themes) {
+    await new Promise((r) => { setTimeout(r, 400); });
+    if (!sources.has(t) || nightSheets.has(t)) continue;
+    const first = Object.keys(art.atlases[t]!.frames)[0]!;
+    nightTexture(t, first);
+  }
 }
 /** Освобождает ночные копии: они весят в видеопамяти столько же, сколько атласы. */
 export function forgetNight(keep: readonly string[]): void {

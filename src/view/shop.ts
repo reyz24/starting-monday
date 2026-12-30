@@ -33,7 +33,7 @@ export class Shop extends Scene {
 
   async play(): Promise<void> {
     const { door } = this;
-    await loadAtlas('bg-shop');
+    await Promise.all([loadAtlas('bg-shop'), loadAtlas('goods')]);
     const bg = new Sprite(piece('bg-shop', 'shop').texture);
     const v = door.stage.view;
     const fit = (): void => { const w = door.stage.view; bg.position.set(w.x, w.y); bg.setSize(w.w, w.h); };

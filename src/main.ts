@@ -1,8 +1,10 @@
 import { Container } from 'pixi.js';
+import { KINDS } from './core/content.ts';
+import { FIRST_ARRIVALS } from './core/firstWeek.ts';
 import type { Lang } from './core/types.ts';
 import { T, setLang, systemLang } from './i18n/index.ts';
 import { createStage } from './view/app.ts';
-import { atlasesFor, loadAtlas, loadIndex, loadRest, useRenderer } from './view/assets.ts';
+import { atlasesFor, bakeNight, loadAtlas, loadIndex, loadRelief, useRenderer, warmAll } from './view/assets.ts';
 import { debugOn, installDebug } from './view/debug.ts';
 import { Door } from './view/door.ts';
 import { Flow } from './view/flow.ts';
@@ -70,12 +72,17 @@ function showTitle(): void {
   sfx.setMood('day');
   title = new Title(host, (fresh) => { void play(fresh); });
   // Темы марта грузятся, пока игрок смотрит на дверцу.
-  void loadRest(['home', 'health', 'family', 'goods', 'bg-night']);
+  void (async () => {
+    for (const n of ['home', 'health', 'family', 'bg-night']) await loadAtlas(n).catch(() => {});
+    await loadRelief(['family', 'health', 'home']);
+  })();
 }
 
 async function play(fresh: boolean): Promise<void> {
   if (fresh || !game.hasRun) game.start();
-  await Promise.all(['goods', 'bg-night', ...atlasesFor(game.state)].map(loadAtlas));
+  // Вещи нужны, только когда они есть: в первую неделю полки пусты, и старт легче.
+  const things = game.state.habits.length + game.state.foods.length > 0;
+  await Promise.all(['bg-night', ...(things ? ['goods'] : []), ...atlasesFor(game.state)].map(loadAtlas));
   title?.destroy();
   title = null;
   leave();
@@ -85,7 +92,10 @@ async function play(fresh: boolean): Promise<void> {
   d.onMenu = () => { if (!d.playing) menuSheet(host); };
   flow = new Flow(door);
   void flow.enter();
-  void loadRest(atlasesFor(game.state).map((n) => `${n}-n`));
+  // Рельеф первым, потом в фоне скачивается все остальное.
+  // В сценарии первой недели есть дела чужих тем: догружаем их, пока игрок бьет посуду.
+  const guests = game.state.scripted && game.state.week === 1 ? [...new Set(FIRST_ARRIVALS.flat().map((c) => KINDS[c].theme))] : [];
+  void Promise.all(guests.map((t) => loadAtlas(t).catch(() => {}))).then(() => loadRelief(atlasesFor(game.state))).then(() => bakeNight(atlasesFor(game.state))).then(warmAll);
 }
 
 input.onFirst = () => sfx.unlock();

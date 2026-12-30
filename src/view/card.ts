@@ -254,6 +254,8 @@ export class Card {
     this.tag.scale.set(clamp(1 / k, 0.7, 1.5));
     this.name.scale.set(clamp((27 * k) / 1.28, 17, 27) / (27 * k));
     if (!this.night) this.tag.visible = k > 0.36 || this.big;
+    // В руке имя мешает видеть клетку под делом.
+    this.name.visible = this.big && !this.night && this.lift.x < 0.3;
     const s = this.shadow;
     const spread = 1 + lift * 0.05;
     if (this.hidden) { s.position.set(x + 6 * k, y + 10 * k); s.scale.set(3.1 * k, 1.8 * k); s.alpha = 0.3; return; }

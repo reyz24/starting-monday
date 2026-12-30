@@ -17,7 +17,11 @@
     "balance:quick": "node src/bots/balance.ts --quick",
     "minutes": "node src/bots/minutes.ts",
     "art": "node tools/art.mjs",
-    "test:e2e": "node tools/pw.mjs test"
+    "test:e2e": "node tools/pw.mjs test",
+    "perf": "vite build && node tools/perf.mjs",
+    "cover": "node tools/cover.mjs",
+    "itch": "npm run build && node tools/itch.mjs",
+    "onepager": "node tools/onepager.mjs"
   },
   "devDependencies": {
     "@playwright/test": "~1.66",

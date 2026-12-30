@@ -1,6 +1,6 @@
 // Живой пластик: слой персонажа – сетка со своим шейдером, свет и изгиб поверх плоского рисунка.
 import { GlProgram, Matrix, Mesh, MeshGeometry, Shader, UniformGroup, type Texture } from 'pixi.js';
-import { isLoaded, piece, plastic, sheet } from './assets.ts';
+import { isLoaded, onForget, piece, plastic, sheet } from './assets.ts';
 
 export const reliefReady = (atlas: string): boolean => plastic.on && isLoaded(`${atlas}-n`);
 
@@ -83,6 +83,7 @@ void main() {
 
 let program: GlProgram | null = null;
 const geometries = new Map<string, MeshGeometry>();
+onForget.push((theme) => { for (const [id, g] of geometries) if (id.startsWith(`${theme}:`)) { geometries.delete(id); g.destroy(true); } });
 
 function grid(atlas: string, key: string): MeshGeometry {
   const id = `${atlas}:${key}`;
