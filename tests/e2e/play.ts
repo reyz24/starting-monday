@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type { KindCode, State } from '../../src/core/types.ts';
 import { KINDS } from '../../src/core/content.ts';
-import { LONG, clickAt, drag, hit, state } from './helpers.ts';
+import { LONG, clickAt, drag, errors, hit, state } from './helpers.ts';
 
 export type Where = 'title' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end';
 /** Ждет, пока экран снова слушает игрока. */
@@ -9,11 +9,21 @@ export async function where(page: Page): Promise<Where> {
   await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 * LONG });
   return page.evaluate(() => window.__sm.scene as Where);
 }
+/** Ждет конца сцены. Мертвый цикл (кадров нет вовсе) отличает от медленного и показывает ошибки страницы. */
 async function settle(page: Page): Promise<void> {
-  const frames = (): Promise<number> => page.evaluate(() => window.__sm.frames);
-  const from = await frames(), limit = 30_000 * LONG;
-  try { await page.waitForFunction(() => window.__sm.idle, null, { timeout: limit }); } catch {
-    throw new Error(`сцена не закончилась, кадров за ${limit / 1000} с: ${await frames() - from}, ${JSON.stringify(await page.evaluate(() => { const m = window.__sm; return { scene: m.scene, busy: (m as unknown as { busy: number }).busy, playing: m.playing, phase: m.state.phase, week: m.state.week, day: m.state.day, speed: m.speed }; }))}`);
+  const look = (): Promise<{ idle: boolean; frames: number }> => page.evaluate(() => ({ idle: window.__sm.idle, frames: window.__sm.frames }));
+  const start = Date.now();
+  let seen = await look(), moved = start;
+  while (!seen.idle) {
+    await page.waitForFunction((n) => window.__sm.idle || window.__sm.frames > n, seen.frames, { timeout: 5000, polling: 50 }).catch(() => {});
+    const now = await look();
+    if (now.frames > seen.frames) moved = Date.now();
+    seen = now;
+    const dead = Date.now() - moved > 20_000;
+    if (!seen.idle && (dead || Date.now() - start > 30_000 * LONG)) {
+      const info = await page.evaluate(() => { const m = window.__sm; return { scene: m.scene, busy: (m as unknown as { busy: number }).busy, playing: m.playing, phase: m.state.phase, week: m.state.week, day: m.state.day, speed: m.speed, frames: m.frames, lost: document.querySelector('canvas')!.getContext('webgl2')?.isContextLost() }; });
+      throw new Error(`${dead ? 'кадры остановились' : 'сцена не закончилась'}: ${JSON.stringify(info)}, ошибки: ${JSON.stringify(errors.get(page) ?? 'не слушали')}`);
+    }
   }
 }
 
