@@ -15,13 +15,24 @@ test('звук не начинается до первого действия', 
   await expect.poll(async () => (await audio(page)).on).toBe(true);
 });
 
+test('20 быстрых щелчков по боссу: ни один удар не потерян', async ({ page }) => {
+  await open(page, boss(24, 30));
+  await page.waitForFunction(() => window.__sm.scene === 'boss');
+  for (let i = 0; i < 20; i++) { await clickAt(page, 836, 470); await page.waitForTimeout(70); }
+  const s = await state(page);
+  expect([s.boss!.power, s.spoons]).toEqual([4, 10]);
+});
+
 test('20 ударов по боссу идут по нотам вверх', async ({ page }) => {
   await open(page, boss(24, 30));
   await page.waitForFunction(() => window.__sm.scene === 'boss');
   await clickAt(page, 1300, 60);
   await expect.poll(async () => (await audio(page)).state).toBe('running');
-  for (let i = 0; i < 20; i++) { await clickAt(page, 836, 470); await page.waitForTimeout(70); }
-  await expect.poll(async () => (await audio(page)).notes.length).toBe(20);
+  // Ждем ноту каждого удара: на редких кадрах несколько ложек долетают разом, и их звуки намеренно сливаются в один.
+  for (let i = 1; i <= 20; i++) {
+    await clickAt(page, 836, 470);
+    await expect.poll(async () => (await audio(page)).notes.length, { intervals: [30] }).toBe(i);
+  }
   const { notes } = await audio(page);
   for (let i = 1; i < notes.length; i++) expect(notes[i]!).toBeGreaterThan(notes[i - 1]!);
 });
