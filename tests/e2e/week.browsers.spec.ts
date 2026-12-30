@@ -3,8 +3,15 @@ import { errors, ready, state, watch } from './helpers.ts';
 import { firstWeek, where } from './play.ts';
 import { clickAt } from './helpers.ts';
 
-for (const query of ['', '&plastic=0']) {
-  test(`новый игрок проходит первую неделю мышью${query ? ' без пластика' : ''}`, async ({ page }) => {
+for (const [name, query, gl] of [['', '', true], [' без пластика', '&plastic=0', true], [' без WebGL', '', false]] as const) {
+  test(`новый игрок проходит первую неделю мышью${name}`, async ({ page }) => {
+    // Без ускорения в браузере PixiJS рисует обычным холстом: ни шейдеров, ни сеток там нет.
+    if (!gl) await page.addInitScript(() => {
+      for (const c of [HTMLCanvasElement, ...('OffscreenCanvas' in window ? [OffscreenCanvas] : [])]) {
+        const get = c.prototype.getContext as (this: unknown, kind: string, ...more: unknown[]) => unknown;
+        Object.assign(c.prototype, { getContext(this: unknown, kind: string, ...more: unknown[]) { return kind.includes('webgl') ? null : get.call(this, kind, ...more); } });
+      }
+    });
     watch(page);
     const foreign: string[] = [];
     page.on('request', (r) => { if (!/^(http:\/\/localhost:\d+|data:|blob:)/.test(r.url())) foreign.push(r.url()); });

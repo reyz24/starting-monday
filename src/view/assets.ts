@@ -1,5 +1,5 @@
 // Атласы и разметка из public/art. Темы марта грузятся сразу, остальное – в фоне.
-import { Assets, ColorMatrixFilter, Rectangle, RenderTexture, Sprite, Texture, type Renderer } from 'pixi.js';
+import { Assets, ColorMatrixFilter, Rectangle, RendererType, RenderTexture, Sprite, Texture, type Renderer, type WebGLRenderer } from 'pixi.js';
 import { KIND_LIST, THEME_LIST, themesOf } from '../core/content.ts';
 import type { State, Theme } from '../core/types.ts';
 
@@ -116,7 +116,11 @@ export const onForget: ((theme: string) => void)[] = [];
 const nightSheets = new Map<string, Texture>();
 const nightPieces = new Map<string, Texture>();
 let renderer: Renderer;
-export const useRenderer = (r: Renderer): void => { renderer = r; };
+export function useRenderer(r: Renderer): void {
+  renderer = r;
+  // Шейдер пластика написан для WebGL 2. Без него PixiJS рисует через WebGPU или обычным холстом: там остаются спрайты, а не остановка на первом же пластиковом деле.
+  if (r.type !== RendererType.WEBGL || (r as WebGLRenderer).context.webGLVersion !== 2) plastic.on = false;
+}
 
 /** Матрица ночи из style/night: почти без цвета, темно-синее. */
 export function nightFilter(): ColorMatrixFilter {

@@ -25,6 +25,8 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     set speed(v: number) { clock.speed = v; },
     /** Сколько кадров нарисовано: на медленной машине сцены меряют ими, а не секундами. */
     get frames(): number { return clock.frames; },
+    /** Чем рисует PixiJS: webgl, webgpu или canvas. */
+    get renderer(): string { return stage.app.renderer.name; },
     get still(): boolean { return clock.still; },
     get busy(): number { return busy(); },
     get idle(): boolean { const d = door(); return !!d && !d.playing && busy() === 0; },
