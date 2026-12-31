@@ -44,6 +44,22 @@ test('еду можно бросить в дело, кофе работает в
   expect([s.nerves, s.coupons]).toEqual([6, 2]);
 });
 
+test('воскресенье без ложек: после кофе кнопки «Сдаться» нет, бой идет до конца', async ({ page }) => {
+  const errors = await open(page, { ...day(6, { 6: [prob('gym', 9)] }, { spoons: 0, weekSpoons: 20 }), phase: 'morning', foods: ['coffee'] });
+  await page.waitForFunction(() => window.__sm.scene === 'giveup');
+  const cup = await page.evaluate(() => window.__sm.at(806, 84));
+  await page.mouse.click(cup.x, cup.y);
+  await expect.poll(async () => (await state(page)).spoons).toBe(3);
+  await page.waitForFunction(() => window.__sm.scene === 'boss', null, { timeout: 5000 * LONG });
+  // Там, где была кнопка, теперь босс: нажатие бьет, а не сдается.
+  const b = await page.evaluate(() => window.__sm.at(1340, 660));
+  for (let i = 0; i < 3; i++) { await page.mouse.click(b.x, b.y); await page.waitForTimeout(40); }
+  await page.waitForFunction(() => window.__sm.scene === 'shop', null, { timeout: 15_000 * LONG });
+  const s = await state(page);
+  expect([s.nerves, s.coupons, s.spoons]).toEqual([5, 1, 0]);
+  expect(errors).toEqual([]);
+});
+
 test('на телефоне 844×390 журнал открывается и выбирается пальцем', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await context.newPage();

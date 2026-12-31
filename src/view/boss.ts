@@ -184,10 +184,11 @@ export class BossScene extends Scene {
 
     door.playing = false;
     door.mark = 'boss';
-    this.fighting = true;
+    // Без ложек бой не идет: кнопка «Сдаться» должна заметить, когда он пойдет снова.
+    this.fighting = !refuse(door.state, { t: 'hitBoss' });
     const done = new Promise<void>((resolve) => { this.finish = resolve; });
     this.zone({ z: 20, cursor: 'pointer', hit: (x, y) => this.fighting && x > 66 && x < 1550 && y > 190 && y < 716, press: () => this.strike(), holdMs: 110 });
-    if (refuse(door.state, { t: 'hitBoss' })) this.ended();
+    if (!this.fighting) this.ended();
     await done;
   }
 
