@@ -227,6 +227,8 @@ export function journalSheet(host: Host): void {
         for (const f of wait.get(code) ?? []) f();
         wait.delete(code);
       }
+      // Журнал закрыт, а поверх уже другой лист: тема может быть нужна ему, и отпустит ее он сам.
+      if (s.dead && sheetOpen()) return;
       if (!had.includes(t) && !host.themes().includes(t)) keepOnly(THEME_LIST.filter((x) => x !== t));
       if (s.dead) return;
     }

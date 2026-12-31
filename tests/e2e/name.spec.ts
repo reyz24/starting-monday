@@ -60,6 +60,27 @@ test('лист закрыли, пока он выезжал: игра идет �
   await expect.poll(async () => (await state(page)).spoons).toBe(19);
 });
 
+test('журнал закрыли, пока портреты грузятся, и открыли «Как играть»: лист целый', async ({ page }) => {
+  let release = (): void => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/art/work.webp', async (r) => { await gate; await r.continue(); });
+  const errors = await open(page, day(2, { 2: [prob('gym', 3)] }));
+  await clickAt(page, 1026, 852);
+  await page.waitForTimeout(400);
+  await clickAt(page, 800, 350);
+  // Быт, здоровье, деньги и родня на месте, работа еще в пути.
+  await expect.poll(async () => (await journal(page))?.portraits, { timeout: 20_000 * LONG }).toBe(20);
+  await page.waitForTimeout(400);
+  await clickAt(page, 1410, 95);
+  expect(await journal(page)).toBeNull();
+  await clickAt(page, 1566, 52);
+  await page.waitForTimeout(400);
+  release();
+  // Последний блок памятки рисуется после дел из темы, которой не хватало.
+  await expect.poll(async () => (await texts(page)).some((t) => t.startsWith('t|Знакомы|')) || errors.length > 0, { timeout: 15_000 * LONG }).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('без журнала выбрана Мама', async ({ page }) => {
   await open(page, day(2, { 2: [prob('gym', 3)] }));
   await clickAt(page, 1026, 852);
