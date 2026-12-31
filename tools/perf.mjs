@@ -3,6 +3,7 @@ import './browsers.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 const { chromium } = await import('@playwright/test');
+const { decemberRun } = await import('../src/core/may.ts');
 const { newRun } = await import('../src/core/rules.ts');
 const { encodeRun, encodeMeta, newMeta } = await import('../src/core/save.ts');
 const { ALL_LESSONS } = await import('../src/core/firstWeek.ts');
@@ -16,6 +17,8 @@ const base = { ...newRun(3), week: 7, themes: ['home', 'health', 'money', 'famil
 const door = { ...base, day: 2, phase: 'day', cells: [[], [], [p('mom', 9), p('dentist', 9), p('uncle', 9), p('tax', 5)], [p('gym', 8), p('diet', 4), p('clean', 8)], [p('lift', 3), p('drill', 2), p('leak', 9)], [p('dishes', 8), p('report', 8)], [p('nephew', 9), p('guests', 8), p('rent', 8)]] };
 const night = { ...door, cells: [[], [], [], ...door.cells.slice(3)] };
 const boss = { ...base, day: 6, phase: 'morning', spoons: 60, weekSpoons: 60, cells: [[], [], [], [], [], [], [p('tax', 20), p('dentist', 16), p('guests', 9), p('rent', 8), p('mom', 7)]] };
+// Последнее воскресенье: дела из одних тем, трое боссов года – из других. Больше тем разом игра не держит.
+const year = { ...decemberRun(), week: 28, day: 6, phase: 'morning', spoons: 80, weekSpoons: 80, cells: [[], [], [], [], [], [], [p('router', 9), p('garden', 8), p('drill', 2), p('hello', 6), p('fence', 3)]] };
 
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1400,900', '--window-position=40,40', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] });
 const rows = [], errors = [];
@@ -62,6 +65,7 @@ try {
   });
   await scene('ночь со встречами', night, async (page) => { const q = await at(page, 1516, 800); await page.mouse.click(q.x, q.y); await page.waitForTimeout(6000); });
   await scene('бой: удержание, 110 мс на удар', boss, async (page) => { const q = await at(page, 836, 470); await page.mouse.move(q.x, q.y); await page.mouse.down(); await page.waitForTimeout(5000); await page.mouse.up(); });
+  await scene('31 декабря: трое боссов года', year, async (page) => { const q = await at(page, 836, 470); await page.mouse.move(q.x, q.y); await page.mouse.down(); await page.waitForTimeout(5000); await page.mouse.up(); });
 
   // Лист грузит чужие темы и должен их вернуть: память после него входит в общий предел.
   await scene('лист «Как играть», все вкладки', door, async (page) => {

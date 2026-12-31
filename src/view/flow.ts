@@ -6,7 +6,7 @@ import { L, T, fill } from '../i18n/index.ts';
 import { atlasesFor, bakeNight, keepOnly, loadAtlas, loadRelief } from './assets.ts';
 import { sfx } from './audio.ts';
 import { BackScene } from './back.ts';
-import { BossScene } from './boss.ts';
+import { BossScene, bakeYear } from './boss.ts';
 import type { Door } from './door.ts';
 import { pill, popPill } from './marks.ts';
 import { Night } from './night.ts';
@@ -121,15 +121,18 @@ export class Flow {
     if (door.cal.today !== 6) await door.cal.go(6);
     door.hud.set(door.state);
     // Боссы года бывают из тем, которых в декабре на дверце нет.
-    if (door.state.week === WEEKS) await Promise.all(atlasesFor(door.state).map(loadAtlas));
+    const photos = door.state.week === WEEKS ? await bakeYear(door, events) : [];
     const boss = this.open(new BossScene(door, this.night));
-    await boss.play(events);
+    await boss.play(events, photos);
     if (door.state.phase === 'lost' || door.state.phase === 'won') { await this.end(boss); return; }
     if (door.state.week === HALF) {
+      // Май отпускаем под открыткой, сентябрь грузим после нее: вместе они не помещаются в предел памяти.
       // Дела сентября висят на дверце раньше, чем придет утро: их картинки нужны сразу после магазина.
-      for (const t of themesOf(door.state.themes, HALF + 1)) void loadAtlas(t).catch(() => {});
-      const back = this.open(new BackScene(door));
-      await back.play();
+      const september = themesOf(door.state.themes, HALF + 1), back = this.open(new BackScene(door));
+      await back.play(
+        () => { this.shut(boss); keepOnly(['work']); },
+        () => { keepOnly(september); for (const t of september) void loadAtlas(t).catch(() => {}); },
+      );
       void back.leave().then(() => this.shut(back));
     }
     await this.shop(boss);

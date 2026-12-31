@@ -41,11 +41,11 @@ describe('раскладка', () => {
       });
     }
   });
-  it('12 дел помещаются в воскресенье, 4 – в будень', () => {
-    for (const [d, n] of [[6, 12], [6, 7], [6, 3], [3, 4], [3, 1]] as const) {
+  it('12 дел помещаются в воскресенье, 5 – в будень, и под листком «Завтра придут» тоже', () => {
+    for (const [d, n] of [[6, 12], [6, 7], [6, 3], [3, 5], [3, 4], [3, 1]] as const) for (const slip of [false, true]) {
       const col = columns(1)[d]!, bodies = Array.from({ length: n }, (_, i) => body(i));
-      futureSlots(col, bodies, d === 6, d === 6).forEach((s, i) => {
-        expect(s.feet - bodies[i]!.h * s.k).toBeGreaterThanOrEqual(CAL.y + CAL.head);
+      futureSlots(col, bodies, d === 6, d === 6, slip).forEach((s, i) => {
+        expect(s.feet - bodies[i]!.h * s.k).toBeGreaterThanOrEqual(slip ? 322 : CAL.y + CAL.head);
         expect(s.feet).toBeLessThanOrEqual(CAL.bottom);
       });
     }

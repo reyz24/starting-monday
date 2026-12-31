@@ -24,8 +24,8 @@ export class CardScene extends Scene {
     this.zone({ z: 90, hit: () => true, cursor: 'default' });
   }
 
-  /** Холодильник отключают от розетки, сверху опускается открытка с пальмой. */
-  protected async vacation(): Promise<Container> {
+  /** Холодильник отключают от розетки, сверху опускается открытка с пальмой. covered – темнота закрыла экран. */
+  protected async vacation(covered: () => void): Promise<Container> {
     const { door } = this;
     door.say('won', true);
     const socket = ui('socket'), plug = ui('plug');
@@ -39,6 +39,7 @@ export class CardScene extends Scene {
     sfx.play('switch');
     await tween(420, (k) => { plug.y = 500 + 260 * k; plug.rotation = 0.5 * k; veil.alpha = 0.45 + 0.55 * k; }, ease.in);
     socket.visible = plug.visible = false;
+    covered();
     await wait(350);
 
     const v = door.stage.view;

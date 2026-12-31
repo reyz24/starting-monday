@@ -12,10 +12,11 @@ import { RED } from './scene.ts';
 import { label } from './text.ts';
 
 export class BackScene extends CardScene {
-  async play(): Promise<void> {
+  /** covered – под темнотой ничего не видно, blown – открытку сдуло вместе с Дедлайном: в эти минуты меняются темы в памяти. */
+  async play(covered: () => void, blown: () => void): Promise<void> {
     const { door } = this;
     door.root.parent!.addChild(this.root);
-    const card = await this.vacation();
+    const card = await this.vacation(covered);
     await wait(2000);
 
     // Лист отрывного календаря лежал под открыткой.
@@ -27,6 +28,7 @@ export class BackScene extends CardScene {
     sfx.play('leave');
     await tween(620, (k) => { card.x = (v.w + 300) * k; card.y = -130 * k; card.rotation = 0.32 * k; }, ease.in);
     card.destroy({ children: true });
+    blown();
 
     // Каждая буква шлепается и трясет лист.
     const word = L.fall.monday.toUpperCase(), gap = 110;

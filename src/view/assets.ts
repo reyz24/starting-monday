@@ -1,7 +1,7 @@
 // Атласы и разметка из public/art. Темы марта грузятся сразу, остальное – в фоне.
 import { Assets, ColorMatrixFilter, Rectangle, RendererType, RenderTexture, Sprite, Texture, type Renderer, type WebGLRenderer } from 'pixi.js';
 import { KIND_LIST, THEME_LIST, themesOf } from '../core/content.ts';
-import type { State, Theme } from '../core/types.ts';
+import type { KindCode, State, Theme } from '../core/types.ts';
 
 export type Move = 'body' | 'swing' | 'fx' | 'still' | 'follow';
 export interface EyeInfo { x: number; y: number; r: number; reach: number; look: [number, number]; lid: string; line: string }
@@ -78,6 +78,8 @@ export function atlasesFor(s: State): Theme[] {
   const codes = [...s.cells.flat().flatMap((p) => [p.code, ...p.parts]), ...(s.boss?.from ?? []).flatMap((p) => [p.code, ...p.parts])];
   return [...new Set([...themesOf(s.themes, s.week), ...codes.map((c) => themeOf.get(c)!)])];
 }
+/** Темы этих дел без повторов. */
+export const themesFor = (codes: readonly KindCode[]): Theme[] => [...new Set(codes.map((c) => themeOf.get(c)!))];
 /** Рельеф тем, которые сейчас на дверце: с ним дела становятся пластиковыми. */
 export async function loadRelief(themes: readonly string[]): Promise<void> {
   if (!plastic.on) return;

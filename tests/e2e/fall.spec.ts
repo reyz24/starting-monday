@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { decemberRun } from '../../src/core/may.ts';
 import { marksOf, type Marks } from '../../src/core/marks.ts';
-import { newRun } from '../../src/core/rules.ts';
+import { apply, newRun } from '../../src/core/rules.ts';
 import { META_KEY, RUN_KEY } from '../../src/core/save.ts';
 import type { Food, Habit, Lang, Problem, State } from '../../src/core/types.ts';
 import { LONG, at, card, clickAt, day, hit, open, prob, ready, state, watch } from './helpers.ts';
@@ -97,6 +97,36 @@ test('перезагрузка на открытке ведет сразу в м
   await page.reload();
   await scene(page, 'shop');
   expect(await state(page)).toMatchObject({ week: 12, nerves: 10, coupons: 42 });
+  expect(errors).toEqual([]);
+});
+
+test('поражение осенью: сентябрь заново, четыре летних дела снова на дверце', async ({ page }) => {
+  const shop: State = { ...day(6, {}, { week: 12, nerves: 10, seed: 41 }), phase: 'shop', shop: { habits: ['clip', 'list'], foods: ['tea', 'ice'], rerolls: 0 } };
+  const begin = apply(shop, { t: 'leaveShop' }).state;
+  const lost: State = { ...begin, week: 14, day: 6, phase: 'boss', nerves: 1, spoons: 0, cells: [[], [], [], [], [], [], []], boss: { power: 9, max: 9, coupons: 0, from: [{ id: 1, code: 'gym', power: 9, parts: ['gym'] }] } };
+  const errors = await open(page, lost, {}, '', begin).catch(() => []);
+  await scene(page, 'end');
+  await page.waitForTimeout(500);
+  expect(await has(page, 'b|Начать сентябрь заново|')).toBe(true);
+  await clickAt(page, 630, 734);
+  await scene(page, 'day');
+  await ready(page);
+  const s = await state(page);
+  expect([s.week, s.boost, s.spoons]).toEqual([13, 2, 22]);
+  expect(s.cells.slice(1)).toEqual(begin.cells.slice(1));
+  expect(await page.evaluate(() => window.__sm.cards.length)).toBe(s.cells.flat().length);
+  expect(errors).toEqual([]);
+});
+
+test('«Список дел» с усилением: листки на завтра и на послезавтра, в субботу их нет', async ({ page }) => {
+  const list: Partial<State> = { week: 14, habits: ['list'], up: ['list'], seed: 5 };
+  const errors = await open(page, day(1, { 1: [prob('gym', 3)], 2: [prob('mom', 2), prob('tax', 3)] }, list));
+  expect(await has(page, 't|Завтра придут')).toBe(true);
+  expect((await texts(page)).some((t) => /^t\|Четверг(: никого)?\|\{"size":14/.test(t))).toBe(true);
+  await page.screenshot({ path: 'test-shots/fall-list.png' });
+  await page.evaluate((s) => window.__sm.load(s), day(5, { 5: [prob('gym', 3)] }, list));
+  await ready(page);
+  expect((await texts(page)).some((t) => t.startsWith('t|Завтра придут'))).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -247,6 +277,30 @@ test('на телефоне пометка объясняет себя по ка
 
 test.describe('по ссылке', () => {
   test.use({ locale: 'ru-RU' });
+  test('?from=may: после мая отпуск, «Понедельник» и сентябрь', async ({ page }) => {
+    test.setTimeout(120_000 * LONG);
+    const errors = watch(page);
+    await page.goto('/?debug=1&from=may');
+    await page.waitForFunction(() => window.__sm?.lesson?.key === 'card' && window.__sm.lesson.age > 0.5, null, { timeout: 30_000 * LONG });
+    await clickAt(page, 800, 784);
+    await ready(page);
+    // Суббота последней недели мая, на воскресенье одно дело по силам: Племянник, за ночь удвоится до двух.
+    await page.evaluate(() => {
+      const { game } = (window.__sm as unknown as { door(): { game: { state: State } } }).door(), s = game.state;
+      game.state = { ...s, week: 12, day: 5, spoons: 9, nerves: 4, cells: [[], [], [], [], [], [], [{ ...s.cells.flat().find((p) => p.code === 'nephew')!, power: 1, sticker: null }]] };
+    });
+    await clickAt(page, 1516, 800);
+    await toPostcard(page);
+    await scene(page, 'back');
+    await clickAt(page, 800, 780);
+    await scene(page, 'shop');
+    await ready(page);
+    await clickAt(page, 1455, 679);
+    await scene(page, 'day');
+    expect(await state(page)).toMatchObject({ week: 13, day: 0, nerves: 10 });
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+    expect(errors).toEqual([]);
+  });
   test('?from=december: месяц целиком до Нового года, настоящий заход не тронут', async ({ page }) => {
     test.setTimeout(process.env.CI ? 600_000 : 170_000);
     const real = { ...newRun(5), week: 2, day: 3, phase: 'day' as const, cells: [[], [], [], [prob('gym', 3)], [], [], []] };

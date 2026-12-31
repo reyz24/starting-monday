@@ -1,13 +1,13 @@
 // Воскресенье: дела склеиваются в босса, бой ложками, укус или победа, фото.
-import { Container, Graphics, Sprite, TilingSprite } from 'pixi.js';
+import { Container, Graphics, RenderTexture, Sprite, TilingSprite, type Texture } from 'pixi.js';
 import { formOf } from '../core/content.ts';
 import { biteOf, hitsLeft } from '../core/items.ts';
 import { bossName } from '../core/names.ts';
 import { refuse } from '../core/rules.ts';
-import type { BossPart, GameEvent, TopBoss } from '../core/types.ts';
+import type { BossPart, GameEvent } from '../core/types.ts';
 import { L, T, fill, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
-import { piece, put, ui } from './assets.ts';
+import { forgetNight, keepOnly, loadAtlas, piece, put, themesFor, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import { themeColors } from './card.ts';
 import type { Door } from './door.ts';
@@ -109,6 +109,33 @@ export class BossBody extends Container {
   }
 }
 
+/** Снимок года запекается с запасом на тень. */
+const SNAP = { w: 470, h: 496 };
+/**
+ * Снимки троих боссов года и темы для боя. Вместе с делами воскресенья это бывают все восемь тем сразу, поэтому снимки
+ * запекаются по одному, а темы, нужные только им, тут же отпускаются. Ночные копии в последнее воскресенье уже ни к чему.
+ */
+export async function bakeYear(door: Door, events: readonly GameEvent[]): Promise<Texture[]> {
+  const year = events.find((e) => e.t === 'year'), cards = themesFor([...door.cards.values()].flatMap((c) => [c.p.code, ...c.p.parts])), out: Texture[] = [];
+  forgetNight([]);
+  for (const b of year?.bosses ?? []) {
+    const themes = themesFor(b.codes);
+    keepOnly([...cards, ...themes]);
+    await Promise.all(themes.map(loadAtlas));
+    const root = new Container(), c = photoCard({ from: b.codes.map((code, id) => ({ id, code, power: b.power, parts: [code] })), power: b.power, week: b.week });
+    c.position.set(SNAP.w / 2, SNAP.h / 2);
+    root.addChild(c);
+    const t = RenderTexture.create({ width: SNAP.w, height: SNAP.h, resolution: 1.6, antialias: true, scaleMode: 'linear' });
+    door.stage.app.renderer.render({ container: root, target: t, clear: true });
+    root.destroy({ children: true });
+    out.push(t);
+  }
+  const heap = themesFor((door.state.boss?.from ?? []).map((p) => p.code));
+  keepOnly([...cards, ...heap]);
+  await Promise.all(heap.map(loadAtlas));
+  return out;
+}
+
 export class BossScene extends Scene {
   private readonly door: Door;
   private readonly rays = new Graphics();
@@ -132,7 +159,7 @@ export class BossScene extends Scene {
   }
 
   /** Весь воскресный день; завершается, когда пора в магазин или в конец. */
-  async play(events: GameEvent[]): Promise<void> {
+  async play(events: GameEvent[], snaps: Texture[] = []): Promise<void> {
     const { door } = this;
     door.scene.addChild(this.root);
     this.offs.push(onFrame((dt) => this.update(dt)));
@@ -172,7 +199,7 @@ export class BossScene extends Scene {
       this.number.visible = !year;
       const cards = [...door.cards.values()];
       cards.forEach((c) => { c.top.visible = false; c.top.alpha = 0; door.front.addChild(c.root); });
-      const photos = year ? await this.yearPhotos(year.bosses) : [];
+      const photos = year ? await this.yearPhotos(snaps) : [];
       sfx.play('boss');
       const from = cards.map((c) => ({ x: c.x.x, y: c.y.x, k: c.k.x })), was = photos.map((p) => ({ x: p.x, y: p.y, k: p.scale.x, r: p.rotation }));
       const fly = (k: number): void => photos.forEach((p, i) => {
@@ -184,7 +211,7 @@ export class BossScene extends Scene {
         c.x.x = c.x.to = f.x + (836 - f.x) * k; c.y.x = c.y.to = f.y + (520 - f.y) * k - Math.sin(k * Math.PI) * 90;
         c.k.x = c.k.to = f.k + (0.9 - f.k) * k; c.root.rotation = Math.sin(k * 9 + i) * 0.3;
       }); }, ease.in);
-      for (const p of photos) p.destroy({ children: true });
+      for (const p of photos) p.destroy({ texture: true, textureSource: true });
       for (const c of cards) door.removeCard(c);
       shake(12); sfx.play('magnet', boss.max);
       door.fx.burst('flake', 36, 836, 520, boss.from.flatMap((p) => themeColors(p.code)), 820, 60);
@@ -210,11 +237,12 @@ export class BossScene extends Scene {
   }
 
   /** Три снимка боссов этого захода падают сверху, под ними ярлык. */
-  private async yearPhotos(bosses: TopBoss[]): Promise<Container[]> {
+  private async yearPhotos(snaps: Texture[]): Promise<Sprite[]> {
     const { door } = this;
-    const list = bosses.map((b, i) => {
-      const c = photoCard({ from: b.codes.map((code) => ({ id: i, code, power: b.power, parts: [code] })), power: b.power, week: b.week });
-      c.scale.set(0.715); c.position.set(800 + (i - (bosses.length - 1) / 2) * 398, -300); c.rotation = (i - (bosses.length - 1) / 2) * 0.1;
+    const list = snaps.map((t, i) => {
+      const c = new Sprite(t);
+      c.anchor.set(0.5);
+      c.scale.set(0.715); c.position.set(800 + (i - (snaps.length - 1) / 2) * 398, -300); c.rotation = (i - (snaps.length - 1) / 2) * 0.1;
       door.over.addChild(c);
       return c;
     });
