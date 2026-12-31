@@ -172,8 +172,14 @@ describe('воскресенье', () => {
   it('нервы кончились – поражение', () => {
     expect(fight(sunday(0, 40, { nerves: 5 }))).toMatchObject({ nerves: 0, phase: 'lost' });
   });
-  it('12-е воскресенье пережито – победа, магазина нет', () => {
-    expect(fight(sunday(3, 3, { week: 12 }))).toMatchObject({ phase: 'won', shop: null });
+  it('28-е воскресенье пережито – победа, магазина нет', () => {
+    expect(fight(sunday(3, 3, { week: 28 }))).toMatchObject({ phase: 'won', shop: null });
+  });
+  it('12-е ведет в магазин: нервы полные, +10 купонов отпускных', () => {
+    const s = fight(sunday(3, 5, { week: 12, nerves: 6, coupons: 1 }));
+    expect(s).toMatchObject({ phase: 'shop', nerves: 10, coupons: 12 });
+    expect(s.shop!.habits).toHaveLength(2);
+    expect(fight(sunday(0, 40, { week: 12, nerves: 5 })).phase).toBe('lost');
   });
 });
 

@@ -8,8 +8,8 @@ const mix = (h: number, v: number): number => {
   return h ^ (h >>> 13);
 };
 
-/** Потоки: приход дел, полки, компот, темы месяцев, кто сильнее в мае. Украшения экран берет из своего потока. */
-export const STREAM = { arrivals: 1, shop: 2, kompot: 3, themes: 4, decor: 5, bots: 6, strong: 7 } as const;
+/** Потоки: приход дел, полки, компот, темы месяцев, кто сильнее, пометки недели, что накопилось за лето. Украшения экран берет из своего потока. */
+export const STREAM = { arrivals: 1, shop: 2, kompot: 3, themes: 4, decor: 5, bots: 6, strong: 7, marks: 8, summer: 9 } as const;
 
 export function stream(seed: number, kind: number, a = 0, b = 0): Rng {
   let s = mix(mix(mix(mix(0x5bd1e995, seed | 0), kind), a), b) >>> 0;

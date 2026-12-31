@@ -1,7 +1,9 @@
 // Прогноз для подсказок: сила к утру каждого дня и знакомые в клетке. Встречи в силу не входят.
+// Для каждого дня дело проживает ночи заново: в морозной клетке его сила другая, чем в соседней.
 import { KINDS, SUNDAY, findMeeting } from './content.ts';
-import { BRUNCH_HITS, has, hitsLeft } from './items.ts';
-import { ageOne, canMove, findProblem } from './rules.ts';
+import { brunchHits, hitsLeft, meltBy, yearDue } from './items.ts';
+import { isFrozen } from './marks.ts';
+import { canMove, findProblem, hasLeft, liveNight } from './rules.ts';
 import type { MeetingOutcome, Problem, State } from './types.ts';
 
 export interface DayForecast {
@@ -14,19 +16,20 @@ export interface DayForecast {
   withId: number | null;
 }
 
+/** Сила дела к утру дня, если лежать ему там с сегодняшнего вечера; 0 – к этому утру его уже нет. */
+export function powerBy(s: State, p: Problem, day: number): number {
+  const ghost = { code: p.code, power: p.power, age: p.age, iced: p.iced };
+  for (let evening = s.day; evening < day; evening++) if (hasLeft(liveNight(ghost, evening, day, s))) return 0;
+  return ghost.power;
+}
+
 export function forecast(s: State, id: number): DayForecast[] {
   const f = findProblem(s, id);
   if (!f) return [];
   const { p, day: from } = f;
   const hidden = p.sticker === 'envelope';
-  const ghost = { code: p.code, power: p.power, age: p.age, iced: p.iced };
-  let alive = true;
   const out: DayForecast[] = [];
   for (let day = s.day + 1; day <= SUNDAY; day++) {
-    if (alive) {
-      const fate = ageOne(ghost, day - 1, s);
-      if (fate === 'gone' || fate === 'nerve' || fate === 'coupons') alive = false;
-    }
     let pair: DayForecast['pair'] = null;
     let withId: number | null = null;
     if (!hidden) {
@@ -39,7 +42,7 @@ export function forecast(s: State, id: number): DayForecast[] {
         break;
       }
     }
-    out.push({ day, allowed: day === from || !canMove(s, p, from, day), power: hidden ? null : alive ? ghost.power : 0, pair, withId });
+    out.push({ day, allowed: day === from || !canMove(s, p, from, day), power: hidden ? null : powerBy(s, p, day), pair, withId });
   }
   return out;
 }
@@ -54,9 +57,9 @@ export interface SundayForecast {
   hits: number;
 }
 
-/** Что ждет в воскресенье, если больше ничего не трогать: каждое дело доживает теми же правилами ночи. */
+/** Что ждет в воскресенье, если больше ничего не трогать: каждое дело доживает теми же правилами ночи. В последнюю неделю сюда входят и итоги года. */
 export function sundayForecast(s: State): SundayForecast {
-  const out = { power: 0, envelope: false, friends: false, hits: hitsLeft(s) + (has(s, 'brunch') ? BRUNCH_HITS : 0) };
+  const out = { power: yearDue(s), envelope: false, friends: false, hits: hitsLeft(s) + brunchHits(s) };
   for (const p of s.cells[SUNDAY]!) {
     const f = forecast(s, p.id).at(-1);
     if (!f) continue;
@@ -70,10 +73,11 @@ export function sundayForecast(s: State): SundayForecast {
 export type Tag = { t: 'plus'; n: number } | { t: 'double' } | { t: 'waits' } | { t: 'minus'; n: number }
   | { t: 'leaves'; nights: number } | { t: 'boom'; nights: number } | { t: 'gift'; nights: number } | { t: 'hidden' } | { t: 'iced' };
 
-export function tagOf(s: Pick<State, 'habits'>, p: Problem): Tag {
+export function tagOf(s: State, p: Problem): Tag {
   if (p.sticker === 'envelope') return { t: 'hidden' };
-  if (p.iced) return { t: 'iced' };
-  const fast = has(s, 'melt') ? 1 : 0;
+  // В морозной клетке дело тоже во льду, пока день не настал.
+  if (p.iced || isFrozen(s, findProblem(s, p.id)?.day ?? -1)) return { t: 'iced' };
+  const fast = meltBy(s);
   switch (KINDS[p.code].nature) {
     case 'plus1': return { t: 'plus', n: 1 };
     case 'plus2': return { t: 'plus', n: 2 };

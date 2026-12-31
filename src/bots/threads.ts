@@ -10,7 +10,9 @@ export function serve<J, R>(work: (job: J) => R): void {
 export async function spread<J, R>(url: string, jobs: readonly J[]): Promise<R[]> {
   const out: R[] = new Array(jobs.length);
   let next = 0;
-  const threads = Math.max(1, Math.min(jobs.length, availableParallelism() - 4));
+  // На большой машине оставляем место другим, на маленькой, как в GitHub Actions, занимаем все.
+  const cores = availableParallelism();
+  const threads = Math.max(1, Math.min(jobs.length, cores > 8 ? cores - 4 : cores));
   await Promise.all(Array.from({ length: threads }, () => new Promise<void>((resolve, reject) => {
     const w = new Worker(new URL(url));
     const give = (): void => {

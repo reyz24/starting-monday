@@ -4,7 +4,7 @@ export const en: Texts = {
   title: 'Starting Monday',
   days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   short: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
-  months: ['March', 'April', 'May'],
+  months: ['March', 'April', 'May', 'September', 'October', 'November', 'December'],
   today: (day) => `Today, ${day}`,
   week: (month, n) => `${month}, week ${n} of 12`,
   vacation: (n) => `Vacation in ${n} ${n === 1 ? 'week' : 'weeks'}`,
@@ -54,6 +54,10 @@ export const en: Texts = {
     'March. Just chores.',
     'April. URGENT ones move to tomorrow only.',
     'May. Chores keep getting stronger, some in envelopes.',
+    'September. While you were away, they grew.',
+    'October. Clocks change: one night a week counts twice.',
+    'November. A cold: one day a week, a hit costs two spoons.',
+    'December. Frost: one day stands still. And the year adds up.',
   ],
   unlocked: (name) => `New fridge: ${name}`,
   notes: {
@@ -131,6 +135,7 @@ export const en: Texts = {
     tea: { name: 'Chamomile Tea', text: '+2 nerves.' },
     ice: { name: 'Ice', text: 'One chore stops growing until the week ends.' },
     kompot: { name: 'Kompot', text: 'One chore turns into another of the same power.' },
+    firework: { name: 'Firework', text: 'Launch it at the boss: –10 power.' },
   },
   meetings: {
     'guests+clean': 'Guests waited in the hall for the cleaning. Then all left.',

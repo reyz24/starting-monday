@@ -1,7 +1,9 @@
 // Стили игры из раздела 10 плана. Бот правит свою копию состояния тем же act, что и игра.
-import { KINDS, MAX_FOODS, MAX_HABITS, PRICES, SUNDAY } from '../core/content.ts';
-import { has, hitsLeft } from '../core/items.ts';
-import { act, ageOne, canMove, clone, imagineOnly, legalActions, refuse } from '../core/rules.ts';
+import { HALF, KINDS, MAX_FOODS, MAX_HABITS, PRICES, SUNDAY } from '../core/content.ts';
+import { brunchHits, hitsLeft, isUp, yearDue } from '../core/items.ts';
+import { hitCost, imagineMarks, marksOf } from '../core/marks.ts';
+import { powerBy } from '../core/preview.ts';
+import { act, canMove, clone, imagineOnly, legalActions, refuse } from '../core/rules.ts';
 import { pick, shuffle, type Rng } from '../core/rng.ts';
 import type { Action, Food, GameEvent, Habit, Problem, State } from '../core/types.ts';
 
@@ -14,7 +16,7 @@ const today = (s: State): Problem[] => s.cells[s.day]!;
 const isGrowing = (p: Problem): boolean => GROWING.includes(KINDS[p.code].nature) && !(KINDS[p.code].nature === 'bomb3' && p.age >= 3);
 
 function hitOut(s: State, p: Problem, log: Log, times = Infinity): boolean {
-  while (times-- > 0 && p.power > 0 && s.spoons > 0) act(s, { t: 'hit', id: p.id }, log);
+  while (times-- > 0 && p.power > 0 && s.spoons >= hitCost(s)) act(s, { t: 'hit', id: p.id }, log);
   return p.power <= 0;
 }
 
@@ -29,25 +31,18 @@ function put(s: State, p: Problem, want: number, log: Log): void {
   act(s, { t: 'move', id: p.id, day }, log);
 }
 
-/** Сила дела к утру дня; 0 – его уже нет. */
-function powerBy(s: State, p: Problem, day: number): number {
-  const g = { code: p.code, power: p.power, age: p.age, iced: p.iced };
-  for (let d = s.day; d < day; d++) {
-    const fate = ageOne(g, d, s);
-    if (fate === 'gone' || fate === 'nerve' || fate === 'coupons') return 0;
-  }
-  return g.power;
-}
-const bossForecast = (s: State): number => s.cells[SUNDAY]!.reduce((sum, p) => sum + powerBy(s, p, SUNDAY), 0);
-const bossHits = (s: State): number => hitsLeft(s) + (has(s, 'brunch') && s.day < SUNDAY ? 3 : 0);
+/** Сила босса к воскресенью; в последнюю неделю – вместе с тремя боссами года. */
+const bossForecast = (s: State): number => s.cells[SUNDAY]!.reduce((sum, p) => sum + powerBy(s, p, SUNDAY), yearDue(s));
+const bossHits = (s: State): number => hitsLeft(s) + (s.day < SUNDAY ? brunchHits(s) : 0);
 
 function useFood(s: State, log: Log): void {
   for (let i = s.foods.length - 1; i >= 0; i--) if (s.foods[i] === 'tea' && s.maxNerves - s.nerves >= 2) act(s, { t: 'food', slot: i }, log);
   for (let i = s.foods.length - 1; i >= 0; i--) {
     const food = s.foods[i]!;
     const growing = today(s).filter(isGrowing).sort((a, b) => b.power - a.power);
-    const need = growing.reduce((sum, p) => sum + p.power, 0);
-    if (need <= s.spoons || food === 'tea') continue;
+    const need = growing.reduce((sum, p) => sum + p.power, 0) * hitCost(s);
+    // Фейерверк ждет воскресенья.
+    if (need <= s.spoons || food === 'tea' || food === 'firework') continue;
     if (food === 'coffee' || food === 'energy') act(s, { t: 'food', slot: i }, log);
     else if (food !== 'ice' || !growing[0]!.iced) act(s, { t: 'food', slot: i, id: growing[0]!.id }, log);
   }
@@ -81,6 +76,8 @@ function laterDay(s: State, log: Log): void {
 export function fight(s: State, log: Log): void {
   const boss = s.boss;
   if (boss) {
+    // Фейерверк снимает сразу десять, поэтому идет раньше кофе, но только когда ложек не хватает.
+    for (let i = s.foods.length - 1; i >= 0; i--) if (s.foods[i] === 'firework' && boss.power > hitsLeft(s)) act(s, { t: 'food', slot: i }, log);
     for (let i = s.foods.length - 1; i >= 0; i--) {
       const f = s.foods[i];
       if ((f === 'coffee' || f === 'energy') && boss.power > hitsLeft(s)) act(s, { t: 'food', slot: i }, log);
@@ -97,12 +94,12 @@ interface Choice { hits: number; day: number }
 function variants(s: State, rng: Rng): Choice[][] {
   const lists = today(s).map((p) => {
     const out: Choice[] = [];
-    const need = p.power;
+    const need = p.power * hitCost(s);
     if (need <= s.spoons + 1) out.push({ hits: Infinity, day: -1 });
     for (let day = s.day + 1; day <= SUNDAY; day++) {
       if (canMove(s, p, s.day, day)) continue;
       out.push({ hits: 0, day });
-      if (p.power > 1 && s.spoons > 0) out.push({ hits: 1, day });
+      if (p.power > 1 && s.spoons >= hitCost(s)) out.push({ hits: 1, day });
     }
     return out.length ? out : [{ hits: 0, day: s.day + 1 }];
   });
@@ -147,6 +144,8 @@ function calcDay(s: State, log: Log, rng: Rng, learner: boolean): void {
   useFood(s, log);
   if (!today(s).length) return;
   const ids = today(s).map((p) => p.id);
+  // Зерно в прикидках чужое, а пометки недели игрок видит на календаре.
+  imagineMarks(marksOf(s));
   if (learner) { const journal = new Set(s.journal); imagineOnly((key) => journal.has(key)); }
   const tried: { choice: Choice[]; after: State; sum: number; n: number }[] = [];
   for (const choice of variants(s, rng)) {
@@ -161,6 +160,7 @@ function calcDay(s: State, log: Log, rng: Rng, learner: boolean): void {
   const top = tried.slice(0, 10);
   for (const t of top) { for (let i = 0; i < 14; i++) t.sum += rollout(t.after, rng); t.n += 14; }
   imagineOnly(null);
+  imagineMarks(null);
   top.sort((a, b) => mean(b) - mean(a));
   if (!top.length) return growthDay(s, log);
   perform(s, (learner && rng() < 0.12 ? pick(rng, top) : top[0]!).choice, ids, log);
@@ -169,7 +169,9 @@ function calcDay(s: State, log: Log, rng: Rng, learner: boolean): void {
 // ---------- магазин ----------
 
 const WISH: Habit[] = ['ladle', 'early', 'brunch', 'twomin', 'stash', 'thick', 'melt', 'quiet', 'match', 'perfect'];
-const SNACKS: Food[] = ['energy', 'coffee', 'pelmeni'];
+const SNACKS: Food[] = ['firework', 'energy', 'coffee', 'pelmeni'];
+/** Сколько купонов держать на усиление: после отпуска оно важнее второй еды. */
+const SAVE_UP = 14;
 
 function shopping(s: State, log: Log): void {
   const buy = (offer: number): boolean => {
@@ -178,14 +180,14 @@ function shopping(s: State, log: Log): void {
     return true;
   };
   for (let rerolls = 0; ; rerolls++) {
-    const shop = s.shop!;
+    const shop = s.shop!, better = (): boolean => s.week >= HALF && s.habits.some((h) => WISH.includes(h) && !isUp(s, h));
     for (const h of WISH) { const i = shop.habits.indexOf(h); if (i >= 0) buy(i); }
     if (s.maxNerves - s.nerves >= 3 && !s.foods.includes('tea')) { const i = shop.foods.indexOf('tea'); if (i >= 0) buy(2 + i); }
     for (const f of SNACKS) {
       const i = shop.foods.indexOf(f);
-      if (i >= 0 && s.coupons - PRICES[f] >= (s.habits.length < MAX_HABITS ? 4 : 0)) buy(2 + i);
+      if (i >= 0 && s.coupons - PRICES[f] >= (better() && s.foods.length > 0 ? SAVE_UP : s.habits.length < MAX_HABITS ? 4 : 0)) buy(2 + i);
     }
-    const wants = s.habits.length < MAX_HABITS || s.foods.length < MAX_FOODS;
+    const wants = s.habits.length < MAX_HABITS || s.foods.length < MAX_FOODS || better();
     if (s.coupons < 10 || !wants || rerolls >= 6) break;
     act(s, { t: 'reroll' }, log);
   }

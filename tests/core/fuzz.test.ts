@@ -13,16 +13,16 @@ const check = (s: State): void => {
   });
   if (s.spoons < 0 || s.forks < 0 || s.coupons < 0 || !Number.isInteger(s.spoons)) bad('ложки или купоны');
   if (s.nerves < 0 || s.nerves > s.maxNerves) bad('нервы');
-  if (s.habits.length > 5 || s.foods.length > 3 || new Set(s.habits).size !== s.habits.length) bad('вещи');
+  if (s.habits.length > 5 || s.foods.length > 3 || new Set(s.habits).size !== s.habits.length || (s.up ?? []).some((h) => !s.habits.includes(h))) bad('вещи');
   if (s.boss && s.boss.power < 0) bad('босс');
   const ids = s.cells.flat().map((p) => p.id);
   if (new Set(ids).size !== ids.length) bad('дело раздвоилось');
 };
 
 /** Играет случайно до конца захода: числа выбирают действие из списка допустимых. */
-function play(seed: number, fridge: FridgeCode, calm: boolean, scripted: boolean, picks: number[]): State {
+function play(seed: number, fridge: FridgeCode, calm: boolean, scripted: boolean, week: number, picks: number[]): State {
   let s = newRun(seed, fridge, { calm, scripted });
-  s = { ...s, coupons: 30 };
+  s = { ...s, coupons: 30, ...(week > 1 ? { week, habits: ['clip', 'match', 'twomin'], foods: ['firework', 'ice'] } : {}) };
   for (let i = 0; s.phase !== 'won' && s.phase !== 'lost' && i < 1500; i++) {
     const all = legalActions(s);
     if (!all.length) throw new Error(`тупик в фазе ${s.phase}`);
@@ -38,11 +38,11 @@ describe('случайные заходы', () => {
   it('ни одна последовательность не ломает состояние, 1000 заходов', () => {
     fc.assert(
       fc.property(
-        fc.integer(), fc.constantFrom<FridgeCode>('yours', 'student', 'granny'), fc.boolean(), fc.boolean(),
+        fc.integer(), fc.constantFrom<FridgeCode>('yours', 'student', 'granny'), fc.boolean(), fc.boolean(), fc.constantFrom(1, 1, 11, 17, 25),
         fc.array(fc.nat(100000), { minLength: 20, maxLength: 200 }),
-        (seed, fridge, calm, scripted, picks) => {
-          const a = play(seed, fridge, calm, scripted, picks);
-          expect(play(seed, fridge, calm, scripted, picks)).toEqual(a);
+        (seed, fridge, calm, scripted, week, picks) => {
+          const a = play(seed, fridge, calm, scripted && week === 1, week, picks);
+          expect(play(seed, fridge, calm, scripted && week === 1, week, picks)).toEqual(a);
         },
       ),
       { numRuns: 1000 },

@@ -31,12 +31,12 @@ describe('прогноз на воскресенье', () => {
     expect(sundayForecast(at(1, {}, { habits: ['brunch'], spoons: 5 })).hits).toBe(8);
     expect(sundayForecast(at(1, {}, {}, 'student')).hits).toBe(19);
   });
-  it('в субботу вечером равен силе босса утром, а перед каждой встречей стоит «?»', () => {
-    let checked = 0, met = 0;
-    for (let seed = 1; seed <= 120; seed++) {
-      let s: State = { ...newRun(seed, (['yours', 'student', 'granny'] as const)[seed % 3]!), nerves: 90, maxNerves: 90, coupons: 40 };
+  it('в субботу вечером равен силе босса утром, а перед каждой встречей стоит «?»; все 28 недель', () => {
+    let checked = 0, met = 0, fall = 0, last = 0;
+    for (let seed = 1; seed <= 70; seed++) {
+      let s: State = { ...newRun(seed, (['yours', 'student', 'granny'] as const)[seed % 3]!), nerves: 200, maxNerves: 200, coupons: 40 };
       const rng = stream(seed, 9, 1);
-      for (let i = 0; i < 2000 && s.phase !== 'won' && s.phase !== 'lost'; i++) {
+      for (let i = 0; i < 6000 && s.phase !== 'won' && s.phase !== 'lost'; i++) {
         const all = legalActions(s);
         // Чаще откладываем на воскресенье: там и нужен прогноз.
         const later = all.filter((a) => a.t === 'move' && a.day === 6);
@@ -48,12 +48,17 @@ describe('прогноз на воскресенье', () => {
         if (r.events.some((e) => e.t === 'meet' && e.day === 6)) { met++; expect(f.friends || f.envelope).toBe(true); continue; }
         if (f.envelope) continue;
         checked++;
-        expect(s.cells[6]!.reduce((n, p) => n + p.power, 0)).toBe(f.power);
+        if (s.week > 12) fall++;
+        if (s.week === 28) last++;
+        // Босс настоящий, вместе с итогами года.
+        expect(apply(s, { t: 'startDay' }).state.boss?.power ?? 0).toBe(f.power);
       }
     }
     expect(checked).toBeGreaterThan(300);
+    expect(fall).toBeGreaterThan(150);
+    expect(last).toBeGreaterThan(5);
     expect(met).toBeGreaterThan(50);
-  });
+  }, 60000);
 });
 
 describe('укусы босса', () => {

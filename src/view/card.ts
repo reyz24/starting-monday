@@ -91,7 +91,7 @@ export class Card {
   private big = false;
   private numberX = 0;
 
-  constructor(p: Problem, s: Pick<State, 'habits'>, layer: Container, tops: Container, shadows: Container) {
+  constructor(p: Problem, s: State, layer: Container, tops: Container, shadows: Container) {
     this.id = p.id;
     this.p = p;
     this.shown = p.power;
@@ -132,7 +132,7 @@ export class Card {
   }
 
   /** Собирает карточку заново по делу: персонаж, наклейки, бирка, имя. */
-  dress(s: Pick<State, 'habits'>): void {
+  dress(s: State): void {
     this.form = formOf(this.p.code, this.shown);
     this.bodyLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
     this.actor = null; this.envelope = null; this.ice = null; this.glue = null; this.stampSprite = null;
@@ -173,7 +173,7 @@ export class Card {
   }
 
   /** Цифра, бирка и имя. */
-  refresh(s: Pick<State, 'habits'>): void {
+  refresh(s: State): void {
     const n = this.hidden ? '?' : String(this.shown);
     setLabel(this.number, this.night ? glowText(n, 54) : magnetText(n, 58, this.hidden ? '#9B5CF6' : powerColor(this.shown)));
     setLabel(this.tag, tagTexture(tagText(tagOf(s, this.p))));
@@ -191,7 +191,7 @@ export class Card {
   /** Имя видно только у дел сегодняшней клетки. */
   showName(on: boolean): void { this.big = on; this.name.visible = on && !this.night; }
 
-  setNight(on: boolean, s: Pick<State, 'habits'>): void {
+  setNight(on: boolean, s: State): void {
     if (this.night === on) return;
     this.night = on;
     this.actor?.setNight(on);
@@ -201,7 +201,7 @@ export class Card {
   }
 
   /** Новая сила. Если форма сменилась, дело сжимается и выпрыгивает другим. */
-  setPower(n: number, s: Pick<State, 'habits'>, fx: Particles): void {
+  setPower(n: number, s: State, fx: Particles): void {
     const was = this.form;
     this.shown = n;
     const next = formOf(this.p.code, n);
@@ -210,7 +210,7 @@ export class Card {
     void this.morph(next > was, next, s, fx);
   }
 
-  private async morph(up: boolean, next: number, s: Pick<State, 'habits'>, fx: Particles): Promise<void> {
+  private async morph(up: boolean, next: number, s: State, fx: Particles): Promise<void> {
     const turn = ++this.morphing;
     this.refresh(s);
     const a = this.actor;

@@ -18,7 +18,7 @@ export interface Meeting { key: string; first: KindCode; second: KindCode; outco
 
 export type Habit =
   | 'ladle' | 'early' | 'brunch' | 'twomin' | 'thick' | 'quiet' | 'stash' | 'melt' | 'match' | 'perfect' | 'clip' | 'list';
-export type Food = 'coffee' | 'energy' | 'pelmeni' | 'tea' | 'ice' | 'kompot';
+export type Food = 'coffee' | 'energy' | 'pelmeni' | 'tea' | 'ice' | 'kompot' | 'firework';
 export type FridgeCode = 'yours' | 'student' | 'granny';
 export interface Fridge { code: FridgeCode; spoons: number; forks: number; nerves: number; cap: number; warm: boolean }
 
@@ -57,10 +57,14 @@ export interface RunStats {
   meetings: number;
   postponed: number;
   bosses: number;
-  best: { power: number; week: number; codes: KindCode[] } | null;
+  best: TopBoss | null;
+  /** Три самых сильных побежденных босса, от большего к меньшему. В старых сохранениях поля нет. */
+  top?: TopBoss[];
   /** Воскресенья, где босс забрал нервы. В старых сохранениях поля нет. */
   bites?: Bite[];
 }
+/** Побежденный босс: сила, неделя и до трех кодов, из которых сложено имя. */
+export interface TopBoss { power: number; week: number; codes: KindCode[] }
 export interface Bite {
   week: number;
   /** Сила босса утром и сколько ударов сделано. */
@@ -100,6 +104,8 @@ export interface State {
   ladleUsed: boolean;
   cells: Problem[][];
   habits: Habit[];
+  /** Усиленные привычки, всегда из своих. До первого усиления поля нет. */
+  up?: Habit[];
   foods: Food[];
   themes: Theme[];
   boss: Boss | null;
@@ -145,22 +151,28 @@ export type GameEvent =
   | ({ t: 'iced' } & Who)
   | ({ t: 'swap'; was: KindCode; power: number } & Who)
   | { t: 'spoons'; from: number; to: number; why: 'food' | 'warm' }
+  /** Итоги года: эти боссы вернулись, каждый половиной силы. */
+  | { t: 'year'; bosses: TopBoss[]; power: number }
   | { t: 'boss'; power: number; from: BossPart[] }
   | { t: 'bossHit'; from: number; to: number; with: HitWith }
+  | { t: 'firework'; from: number; to: number }
   | { t: 'bossDown'; power: number; exact: boolean }
   | { t: 'bite'; left: number; amount: number }
-  | { t: 'coupons'; from: number; to: number; why: 'boss' | 'gift' | 'buy' }
-  | { t: 'nerves'; from: number; to: number; why: 'boss' | 'rest' | 'gift' | 'food' | 'month' }
+  | { t: 'coupons'; from: number; to: number; why: 'boss' | 'gift' | 'buy' | 'vacation' }
+  | { t: 'nerves'; from: number; to: number; why: 'boss' | 'rest' | 'gift' | 'food' | 'month' | 'vacation' }
   | { t: 'rest' }
-  | { t: 'bought'; offer: number; item: Habit | Food; replaced: Habit | Food | null }
+  | { t: 'bought'; offer: number; item: Habit | Food; replaced: Habit | Food | null; /** Усилена своя привычка. */ up?: true }
   | { t: 'shelves' }
   | { t: 'week'; week: number }
   | { t: 'month'; month: number }
+  /** Отпуск: середина захода. */
+  | { t: 'vacation' }
   | { t: 'win' }
   | { t: 'lose' };
 
 export type Refusal =
   | 'phase' | 'tutor' | 'noProblem' | 'notToday' | 'noSpoons' | 'full' | 'badDay' | 'urgent'
-  | 'notEmpty' | 'fight' | 'noFood' | 'needTarget' | 'useless' | 'noOffer' | 'noCoupons' | 'needReplace';
+  | 'notEmpty' | 'fight' | 'noFood' | 'needTarget' | 'useless' | 'noOffer' | 'noCoupons' | 'needReplace'
+  | 'sick' | 'sundayOnly' | 'noBoss';
 
 export interface Result { state: State; events: GameEvent[]; refused?: Refusal }

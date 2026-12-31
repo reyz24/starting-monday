@@ -2,7 +2,7 @@
 import { Container, Graphics } from 'pixi.js';
 import type { KindCode } from '../core/types.ts';
 import { L, fill } from '../i18n/index.ts';
-import { WEEKS } from '../core/content.ts';
+import { HALF } from '../core/content.ts';
 import { Actor } from './actor.ts';
 import { loadAtlas, ui } from './assets.ts';
 import { sfx } from './audio.ts';
@@ -100,7 +100,7 @@ export const openCard = (): typeof open => open;
 export async function goalCard(door: Door): Promise<'ok' | 'skip'> {
   const { goal } = L.lessons;
   const m = new Modal(door, 940, 560, 440);
-  const texts = { win: fill(goal.win, { weeks: WEEKS }), lose: fill(goal.lose, { nerves: door.state.nerves }) };
+  const texts = { win: fill(goal.win, { weeks: HALF }), lose: fill(goal.lose, { nerves: door.state.nerves }) };
   open = { key: 'goal', words: [goal.title, goal.winHead, texts.win, goal.loseHead, texts.lose, goal.voice].join(' '), since: clock.now };
   m.title(goal.title, -218);
   const half = (x: number, color: string, head: string, text: string): Container => {

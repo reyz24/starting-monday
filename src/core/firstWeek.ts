@@ -15,8 +15,9 @@ export const FIRST_LESSONS = [
   'goal', 'spoons', 'hit', 'why', 'tomorrow', 'sleep', 'grew', 'meet', 'meetSecond', 'watch', 'free', 'urgent', 'gym', 'boss', 'rent',
   'router', 'guests', 'nerves', 'fight', 'shop',
 ] as const;
-/** Подсказки по случаю, со второй недели; порядок – важность. */
+/** Подсказки по случаю, со второй недели; порядок – важность. Первые пять бывают только осенью. */
 export const TIPS = [
+  'clock', 'sick', 'frost', 'star', 'year',
   'short', 'noSpoons', 'lastFood', 'lowNerves', 'boom', 'gift', 'stamp', 'envelope', 'split', 'question', 'known', 'glued', 'eaten', 'undo',
   'food', 'habit',
 ] as const;

@@ -152,12 +152,12 @@ export const MEETING_LIST: Meeting[] = (
   ] as [KindCode, KindCode, MeetingOutcome][]
 ).map(([first, second, outcome]) => ({ key: `${first}+${second}`, first, second, outcome }));
 
-const meetingIndex = new Map<string, Meeting>();
+const meetingIndex = new Map<KindCode, Map<KindCode, Meeting>>(KIND_LIST.map((x) => [x.code, new Map()]));
 for (const m of MEETING_LIST) {
-  meetingIndex.set(`${m.first}|${m.second}`, m);
-  meetingIndex.set(`${m.second}|${m.first}`, m);
+  meetingIndex.get(m.first)!.set(m.second, m);
+  meetingIndex.get(m.second)!.set(m.first, m);
 }
-export const findMeeting = (a: KindCode, b: KindCode): Meeting | undefined => meetingIndex.get(`${a}|${b}`);
+export const findMeeting = (a: KindCode, b: KindCode): Meeting | undefined => meetingIndex.get(a)!.get(b);
 
 export const PRICES = {
   ladle: 12,
@@ -178,8 +178,10 @@ export const PRICES = {
   tea: 5,
   ice: 3,
   kompot: 2,
+  firework: 10,
 } as const;
 export const HABITS: Habit[] = ['ladle', 'early', 'brunch', 'twomin', 'thick', 'quiet', 'stash', 'melt', 'match', 'perfect', 'clip', 'list'];
+/** Обычные полки еды. Фейерверка здесь нет: он лежит на первой полке только в декабре. */
 export const FOODS: Food[] = ['coffee', 'energy', 'pelmeni', 'tea', 'ice', 'kompot'];
 
 export const FRIDGES: Record<FridgeCode, Fridge> = {
@@ -188,29 +190,51 @@ export const FRIDGES: Record<FridgeCode, Fridge> = {
   granny: { code: 'granny', spoons: 16, forks: 0, nerves: 12, cap: 4, warm: true },
 };
 
-export const WEEKS = 12;
+export const WEEKS = 28;
+/** Отпуск: середина захода. */
+export const HALF = 12;
+export const VACATION_PAY = 10;
+/** В магазинах каких недель первая полка еды – фейерверк. */
+export const FIREWORK_SHOPS = { from: 24, to: 27 };
 export const SUNDAY = 6;
 export const MAX_HABITS = 5;
 export const MAX_FOODS = 3;
 export const REROLL_PRICE = 1;
 export const CALM = { nerves: 16, rate: 0.88 };
 
-/** Среднее число новых дел в день по неделям 1–12. */
-export const ARRIVALS = [1.6, 1.8, 2.0, 2.2, 2.3, 2.4, 2.6, 2.7, 2.7, 2.8, 3.0, 3.2];
-/** Какая доля дел мая сильнее на единицу, недели 9–12. */
-export const MAY_SHARE = [0.5, 0.75, 1, 1];
+/** Среднее число новых дел в день по неделям 1–28. */
+export const ARRIVALS = [
+  1.6, 1.8, 2.0, 2.2, 2.3, 2.4, 2.6, 2.7, 2.7, 2.8, 3.0, 3.2,
+  2.4, 3.0, 3.1, 3.2, 3.1, 3.2, 3.3, 3.4, 3.2, 3.3, 3.4, 3.5, 3.3, 3.4, 3.5, 2.8,
+];
+/** Какая доля дел недели сильнее на единицу: ступени мая и осень. */
+export const STRONG = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0.75, 1, 1,
+  0, 0, 0.25, 0.25, 0, 0.25, 0.25, 0.5, 0.25, 0.25, 0.25, 0.5, 0.25, 0.25, 0.25, 0,
+];
+/** Что висит на дверце, когда игрок вернулся из отпуска: сила дел со вторника по пятницу. */
+export const SUMMER = { powers: [5, 4, 4, 4], age: 2 };
 
 /** Что меняется по месяцам: доля «СРОЧНО» и доля «КОНВЕРТА» среди остальных. */
 export const MONTHS = [
   { urgent: 0, envelope: 0 },
   { urgent: 0.2, envelope: 0 },
   { urgent: 0.25, envelope: 0.15 },
+  { urgent: 0.2, envelope: 0.1 },
+  { urgent: 0.2, envelope: 0.1 },
+  { urgent: 0.2, envelope: 0.1 },
+  { urgent: 0.2, envelope: 0.1 },
 ];
-export const monthOf = (week: number): number => Math.min(2, Math.floor((week - 1) / 4));
+/** Март – 0, май – 2, сентябрь – 3, декабрь – 6. */
+export const monthOf = (week: number): number => Math.min(MONTHS.length - 1, Math.floor((week - 1) / 4));
+/** Осенью приходит тема, которой весной не было, остальные возвращаются. Номера в списке захода, 7 – эта самая тема. */
+const FALL_THEMES = [[7, 1, 3], [3, 0, 5], [5, 2, 7], [7, 4, 6]];
 /** Три темы месяца: соседние месяцы делят одну. */
 export const themesOf = (themes: Theme[], week: number): Theme[] => {
-  const m = monthOf(week) * 2;
-  return themes.slice(m, m + 3);
+  const m = monthOf(week);
+  if (m < 3) return themes.slice(m * 2, m * 2 + 3);
+  const all = [...themes, ...THEME_LIST.filter((t) => !themes.includes(t))];
+  return FALL_THEMES[m - 3]!.map((i) => all[i]!);
 };
 
 /** Форма дела по силе: 1–3 – первая, 4–7 – вторая, от 8 – третья, если она нарисована. */

@@ -76,11 +76,11 @@ describe('знакомые на дверце', () => {
   });
 
   it('линия не врет: что обещано, то и случилось, и наоборот', () => {
-    let nights = 0, met = 0, wrong = 0;
-    for (let seed = 1; seed <= 260; seed++) {
-      let s: State = { ...newRun(seed, (['yours', 'student', 'granny'] as const)[seed % 3]!), nerves: 90, maxNerves: 90, coupons: 60 };
+    let nights = 0, met = 0, wrong = 0, fall = 0, last = 0;
+    for (let seed = 1; seed <= 140; seed++) {
+      let s: State = { ...newRun(seed, (['yours', 'student', 'granny'] as const)[seed % 3]!), nerves: 200, maxNerves: 200, coupons: 60 };
       const rng = stream(seed, 9, 2);
-      for (let i = 0; i < 2500 && s.phase !== 'won' && s.phase !== 'lost'; i++) {
+      for (let i = 0; i < 6000 && s.phase !== 'won' && s.phase !== 'lost'; i++) {
         const all = legalActions(s);
         const later = all.filter((a) => a.t === 'move' && a.day > s.day);
         const a = all.find((x) => x.t === 'endDay') ?? pick(rng, later.length && rng() < 0.7 ? later : all);
@@ -89,6 +89,8 @@ describe('знакомые на дверце', () => {
         s = r.state;
         if (a.t !== 'endDay') continue;
         nights++;
+        if (before.week > 12) fall++;
+        if (before.week === 28) last++;
         // В клетке с конвертом тот, кто внутри, может вмешаться.
         const open = (d: number): boolean => !before.cells[d]!.some((p) => p.sticker === 'envelope');
         const dayOf = (id: number): number => before.cells.findIndex((c) => c.some((p) => p.id === id));
@@ -100,6 +102,9 @@ describe('знакомые на дверце', () => {
     }
     expect(wrong).toBe(0);
     expect(nights).toBeGreaterThan(15000);
+    // И за отпуском: там длинные ночи и мороз.
+    expect(fall).toBeGreaterThan(5000);
+    expect(last).toBeGreaterThan(100);
     expect(met).toBeGreaterThan(5000);
   }, 60000);
 

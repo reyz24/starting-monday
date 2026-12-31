@@ -133,7 +133,12 @@
    "habit": "Привычка работает сама. Наведи – напомню, что делает.",
    "stamp": "Штамп «СРОЧНО»: отложить можно только на завтра.",
    "envelope": "Кто внутри, увидишь после первого удара или первой ночи.",
-   "lowNerves": "Нервов мало. Пустое воскресенье вернет 2."
+   "lowNerves": "Нервов мало. Пустое воскресенье вернет 2.",
+   "clock": "Длинная ночь: все случится дважды. Растущее до нее добей, уходящее оставь.",
+   "sick": "В день с градусником удар стоит две ложки. Не клади туда то, что придется бить.",
+   "frost": "Мороз держит всех как есть. Удобно спрятать то, что растет.",
+   "star": "Звезда – твоя же привычка, только сильнее.",
+   "year": "31 декабря вернутся три самых больших босса года. Сейчас это +{n}. Копи силы."
   },
   "refuse": {
    "noSpoons": "Ложек нет. Отложи",
@@ -144,7 +149,10 @@
    "badDay": "Этот день прошел",
    "nervesFull": "Нервы и так целы",
    "iced": "Уже во льду",
-   "tutor": "Сначала то, что в записке"
+   "tutor": "Сначала то, что в записке",
+   "sick": "Болеешь: удар стоит 2 ложки",
+   "sundayOnly": "Это для босса, на воскресенье",
+   "noBoss": "Босса уже нет"
   },
   "captions": {
    "energy": "энергия",
@@ -334,6 +342,55 @@
    "sub": "знакомых: {m}, найдено: {n}",
    "unknown": "Еще не виделись",
    "hint": "Сведи в один день – увидишь, чем кончится."
+  },
+  "fall": {
+   "week": "{month}, неделя {n} из 16",
+   "newYear": "Новый год через {n} {n:неделю|недели|недель}",
+   "monday": "Понедельник",
+   "mondayText": "Лето прошло. Незаметно, как всегда.",
+   "note": "С возвращением. Я ничего не трогал. Оно само.",
+   "rested": "нервы снова целы",
+   "pay": "отпускные: +{n} {n:купон|купона|купонов}",
+   "go": "Ну, здравствуй",
+   "shopNote": "Со звездой – твоя же привычка, только сильнее.",
+   "goal": [
+    "Цель",
+    "Доживи до Нового года. 31 декабря вернутся три самых больших босса. Сейчас это +{n}."
+   ],
+   "win": "Победа: дожить до Нового года.",
+   "year": "Итоги года: вернулись трое самых больших",
+   "cardTitle": "С Новым годом!",
+   "cardText": "Новая жизнь – с понедельника.",
+   "won": "Год закрыт. Я тобой горжусь. Никому не говори.",
+   "up": {
+    "ladle": "Первый удар каждого дня, кроме воскресенья, снимает 3.",
+    "early": "+5 ложек в неделю.",
+    "brunch": "+5 ударов по боссу сверх ложек.",
+    "twomin": "Утром дела силой 1 исчезают со всей дверцы.",
+    "thick": "В воскресенье теряешь на 4 нерва меньше.",
+    "quiet": "Ночью после вторника, четверга и субботы ничего не растет.",
+    "stash": "До 8 лишних ложек переходят на следующую неделю.",
+    "melt": "Все, что тает, проходит или дозревает, делает это на 2 ночи быстрее.",
+    "match": "В каждой клетке за ночь случаются три встречи.",
+    "perfect": "Добил босса последним ударом ровно в ноль – купоны ×3.",
+    "clip": "В клетку влезают 5 дел, а не 3.",
+    "list": "С утра видно, кто придет завтра и послезавтра."
+   },
+   "marks": {
+    "clock": [
+     "Длинная ночь",
+     "Часы перевели. Этой ночью все случается дважды: и растет, и уходит."
+    ],
+    "sick": [
+     "Ты болеешь",
+     "В этот день удар стоит две ложки. Откладывать можно как обычно."
+    ],
+    "frost": [
+     "Мороз",
+     "Здесь никто не растет и не уходит, пока не настанет этот день."
+    ]
+   },
+   "yearSum": "итоги года: +{n}"
   }
  },
  "en": {
@@ -470,7 +527,12 @@
    "habit": "A habit works by itself. Hover and I’ll remind you what it does.",
    "stamp": "The URGENT stamp: it can only move to tomorrow.",
    "envelope": "You’ll see who’s inside after one hit or one night.",
-   "lowNerves": "Low on nerves. An empty Sunday gives 2 back."
+   "lowNerves": "Low on nerves. An empty Sunday gives 2 back.",
+   "clock": "Long night: everything happens twice. Finish what grows, keep what leaves.",
+   "sick": "On the thermometer day a hit costs two spoons. Don’t leave work there.",
+   "frost": "Frost keeps everyone as is. A good place to hide what grows.",
+   "star": "A star means your own habit, only stronger.",
+   "year": "On December 31 your three biggest bosses return. That’s +{n} now. Save up."
   },
   "refuse": {
    "noSpoons": "No spoons. Put it off",
@@ -481,7 +543,10 @@
    "badDay": "That day is over",
    "nervesFull": "Your nerves are fine",
    "iced": "Already on ice",
-   "tutor": "First, what the note says"
+   "tutor": "First, what the note says",
+   "sick": "You’re sick: a hit costs 2 spoons",
+   "sundayOnly": "Save it for the Sunday boss",
+   "noBoss": "The boss is already gone"
   },
   "captions": {
    "energy": "energy",
@@ -671,6 +736,55 @@
    "sub": "friends: {m}, found: {n}",
    "unknown": "Haven’t met yet",
    "hint": "Put them on the same day and see what happens."
+  },
+  "fall": {
+   "week": "{month}, week {n} of 16",
+   "newYear": "New Year in {n} {n:week|weeks|weeks}",
+   "monday": "Monday",
+   "mondayText": "Summer flew by. It always does.",
+   "note": "Welcome back. I didn’t touch a thing. It grew on its own.",
+   "rested": "nerves restored",
+   "pay": "vacation pay: +{n} {n:coupon|coupons|coupons}",
+   "go": "Oh, hello",
+   "shopNote": "A star means your own habit, only stronger.",
+   "goal": [
+    "Goal",
+    "Make it to New Year. On December 31 your three biggest bosses return. That’s +{n} now."
+   ],
+   "win": "Win: make it to New Year.",
+   "year": "Year in review: your three biggest are back",
+   "cardTitle": "Happy New Year!",
+   "cardText": "New life starts Monday.",
+   "won": "Year closed. I’m proud of you. Tell no one.",
+   "up": {
+    "ladle": "The first hit of each day except Sunday takes 3.",
+    "early": "+5 spoons a week.",
+    "brunch": "+5 hits on the boss on top of spoons.",
+    "twomin": "In the morning, chores with 1 power vanish from the whole door.",
+    "thick": "You lose 4 fewer nerves on Sunday.",
+    "quiet": "Nothing grows on the nights after Tuesday, Thursday and Saturday.",
+    "stash": "Up to 8 spare spoons carry over to next week.",
+    "melt": "Everything that melts, passes or ripens does it 2 nights faster.",
+    "match": "Three meetings happen in every cell each night.",
+    "perfect": "Finish the boss with your very last hit: coupons ×3.",
+    "clip": "A day holds 5 chores instead of 3.",
+    "list": "In the morning you see who comes tomorrow and the day after."
+   },
+   "marks": {
+    "clock": [
+     "Long night",
+     "The clocks changed. Everything happens twice tonight: growing and leaving."
+    ],
+    "sick": [
+     "Sick day",
+     "A hit costs two spoons this day. Moving chores is still free."
+    ],
+    "frost": [
+     "Frost",
+     "Nothing here grows or leaves until this day comes."
+    ]
+   },
+   "yearSum": "year in review: +{n}"
   }
  }
 }

@@ -1,7 +1,7 @@
 // Сохранение с номером версии. Чтение никогда не бросает: битое или старое возвращает null.
-import { FRIDGES, KINDS, PRICES } from './content.ts';
+import { FRIDGES, HABITS, KINDS, PRICES, WEEKS } from './content.ts';
 import { BOOST_MAX } from './items.ts';
-import type { BossPart, FridgeCode, KindCode, Lang, Problem, State } from './types.ts';
+import type { BossPart, FridgeCode, Habit, KindCode, Lang, Problem, State, TopBoss } from './types.ts';
 
 export const SAVE_VERSION = 1;
 export const RUN_KEY = 'starting-monday/run';
@@ -35,6 +35,7 @@ const listOf = (x: unknown, f: (y: unknown) => boolean): boolean => Array.isArra
 const isProblem = (x: unknown): x is Problem =>
   isObj(x) && isInt(x.id) && isKind(x.code) && isInt(x.power) && x.power > 0 && isInt(x.age) && listOf(x.parts, isKind);
 const isPart = (x: unknown): x is BossPart => isObj(x) && isKind(x.code) && isInt(x.power) && listOf(x.parts, isKind);
+const isTop = (x: unknown): x is TopBoss => isObj(x) && isInt(x.power) && x.power > 0 && isInt(x.week) && listOf(x.codes, isKind) && (x.codes as unknown[]).length > 0;
 
 const PHASES = ['morning', 'day', 'boss', 'shop', 'won', 'lost'];
 const NUMBERS = ['seed', 'week', 'day', 'spoons', 'weekSpoons', 'forks', 'extraHits', 'nerves', 'maxNerves', 'coupons', 'debt', 'carry', 'nextId', 'mixes', 'tutor'];
@@ -42,14 +43,15 @@ const NUMBERS = ['seed', 'week', 'day', 'spoons', 'weekSpoons', 'forks', 'extraH
 export function isState(x: unknown): x is State {
   if (!isObj(x) || !NUMBERS.every((k) => isInt(x[k]))) return false;
   const s = x as unknown as State;
-  return s.week >= 1 && s.week <= 12 && s.day >= 0 && s.day <= 6 && PHASES.includes(s.phase) && s.fridge in FRIDGES
+  return s.week >= 1 && s.week <= WEEKS && s.day >= 0 && s.day <= 6 && PHASES.includes(s.phase) && s.fridge in FRIDGES
     && Array.isArray(s.cells) && s.cells.length === 7 && s.cells.every((c) => listOf(c, isProblem))
     && listOf(s.habits, (h) => (h as string) in PRICES) && listOf(s.foods, (f) => (f as string) in PRICES)
     && listOf(s.themes, (t) => typeof t === 'string') && s.themes.length === 7 && listOf(s.journal, (k) => typeof k === 'string')
     && (s.boss === null || (isObj(s.boss) && isInt(s.boss.power) && listOf(s.boss.from, isPart)))
     && (s.shop === null || (isObj(s.shop) && Array.isArray(s.shop.habits) && Array.isArray(s.shop.foods)))
     && (s.boost === undefined || (isInt(s.boost) && s.boost >= 0 && s.boost <= BOOST_MAX))
-    && isObj(s.stats);
+    && (s.up === undefined || (listOf(s.up, (h) => HABITS.includes(h as Habit) && s.habits.includes(h as Habit)) && new Set(s.up).size === s.up.length))
+    && isObj(s.stats) && (s.stats.top === undefined || (listOf(s.stats.top, isTop) && s.stats.top.length <= 3));
 }
 
 const parse = (text: string | null): Record<string, unknown> | null => {

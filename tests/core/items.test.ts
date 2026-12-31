@@ -150,7 +150,7 @@ describe('магазин', () => {
     expect(apply(shop({ coupons: 0 }), { t: 'reroll' }).refused).toBe('noCoupons');
   });
   it('цены как в плане', () => {
-    expect(PRICES).toEqual({ ladle: 12, early: 11, brunch: 11, twomin: 9, thick: 8, quiet: 8, stash: 7, melt: 7, match: 6, perfect: 5, clip: 5, list: 4, coffee: 4, energy: 5, pelmeni: 5, tea: 5, ice: 3, kompot: 2 });
+    expect(PRICES).toEqual({ ladle: 12, early: 11, brunch: 11, twomin: 9, thick: 8, quiet: 8, stash: 7, melt: 7, match: 6, perfect: 5, clip: 5, list: 4, coffee: 4, energy: 5, pelmeni: 5, tea: 5, ice: 3, kompot: 2, firework: 10 });
   });
   it('заход начинается одинаково с одним зерном', () => { expect(newRun(9)).toEqual(newRun(9)); });
 });

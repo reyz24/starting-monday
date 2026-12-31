@@ -1,17 +1,19 @@
 // Правила: утро, удар, перенос, ночь, воскресенье, магазин.
 // Снаружи состояние неизменяемое: apply копирует его и правит копию. Боты зовут act напрямую на своей копии.
 import {
-  ARRIVALS, CALM, FOODS, FRIDGES, GROWING, HABITS, KINDS, KINDS_BY_THEME, MAX_FOODS, MAX_HABITS, MAY_SHARE, MONTHS, PRICES, REROLL_PRICE,
-  SUNDAY, THEME_LIST, WEEKS, findMeeting, monthOf, themesOf,
+  ARRIVALS, CALM, FIREWORK_SHOPS, FOODS, FRIDGES, GROWING, HABITS, HALF, KINDS, KINDS_BY_THEME, MAX_FOODS, MAX_HABITS, MONTHS, REROLL_PRICE,
+  STRONG, SUMMER, SUNDAY, THEME_LIST, VACATION_PAY, WEEKS, findMeeting, monthOf, themesOf,
 } from './content.ts';
 import { AFTER_FIRST_HIT, FIRST_ARRIVALS, FIRST_SHOP, FIRST_SPOONS, FIRST_THEMES, isScripted, tutorAllows, tutorStep } from './firstWeek.ts';
 import {
-  BRUNCH_HITS, COFFEE, ENERGY, ENERGY_DEBT, NEEDS_TARGET, PELMENI, STASH_MAX, TEA,
-  biteOf, cellCap, has, hitPower, hitsLeft, isQuiet, meetingsPerNight, nextBoost, weekSpoons,
+  COFFEE, ENERGY, ENERGY_DEBT, FIREWORK, NEEDS_TARGET, PELMENI, TEA,
+  biteOf, brunchHits, cellCap, has, hitPower, hitsLeft, isQuiet, isUp, isUpgrade, meetingsPerNight, meltBy, nextBoost, perfectBy, priceOf, stashMax, weekSpoons,
+  topOf, yearParts, yearPower,
 } from './items.ts';
+import { hitCost, marksOf } from './marks.ts';
 import { STREAM, pick, shuffle, stream } from './rng.ts';
 import type {
-  Action, BossPart, Food, FridgeCode, GameEvent, Habit, KindCode, MeetingOutcome, Problem, Refusal, Result, State, Sticker, Theme, Who,
+  Action, BossPart, Food, FridgeCode, GameEvent, Habit, KindCode, MeetingOutcome, Problem, Refusal, Result, State, Sticker, Theme, TopBoss, Who,
 } from './types.ts';
 
 type Log = GameEvent[] | null;
@@ -87,7 +89,7 @@ export function refuse(s: State, a: Action): Refusal | null {
       if (!f) return 'noProblem';
       if (f.day !== s.day) return 'notToday';
       if (!tutorAllows(s, a)) return 'tutor';
-      return s.spoons > 0 ? null : 'noSpoons';
+      return s.spoons <= 0 ? 'noSpoons' : s.spoons < hitCost(s) ? 'sick' : null;
     }
     case 'move': {
       if (s.phase !== 'day') return 'phase';
@@ -106,6 +108,7 @@ export function refuse(s: State, a: Action): Refusal | null {
       if (!food) return 'noFood';
       if (!tutorAllows(s, a)) return 'tutor';
       if (food === 'tea') return s.nerves < s.maxNerves ? null : 'useless';
+      if (food === 'firework') return s.phase === 'day' ? 'sundayOnly' : s.boss && s.boss.power > 0 ? null : 'noBoss';
       if (!NEEDS_TARGET.has(food)) return null;
       if (s.phase === 'boss') return 'phase';
       const f = findProblem(s, a.id);
@@ -124,7 +127,8 @@ export function refuse(s: State, a: Action): Refusal | null {
       const isHabit = a.offer < 2;
       const item = isHabit ? s.shop.habits[a.offer] : s.shop.foods[a.offer - 2];
       if (!item) return 'noOffer';
-      if (s.coupons < PRICES[item]) return 'noCoupons';
+      if (s.coupons < priceOf(s, item)) return 'noCoupons';
+      if (isUpgrade(s, item)) return null;
       const owned = isHabit ? s.habits.length : s.foods.length;
       if (owned < (isHabit ? MAX_HABITS : MAX_FOODS)) return null;
       return a.replace !== undefined && a.replace >= 0 && a.replace < owned && Number.isInteger(a.replace) ? null : 'needReplace';
@@ -187,14 +191,14 @@ export function act(s: State, a: Action, log: Log): void {
 
 const who = (p: Problem, day: number): Who => ({ id: p.id, code: p.code, day });
 
-function setCoupons(s: State, to: number, why: 'boss' | 'gift' | 'buy', log: Log): void {
+function setCoupons(s: State, to: number, why: 'boss' | 'gift' | 'buy' | 'vacation', log: Log): void {
   if (to === s.coupons) return;
   log?.push({ t: 'coupons', from: s.coupons, to, why });
   s.coupons = to;
 }
 const pay = (s: State, price: number, log: Log): void => setCoupons(s, s.coupons - price, 'buy', log);
 
-function addNerves(s: State, by: number, why: 'boss' | 'rest' | 'gift' | 'food' | 'month', log: Log): void {
+function addNerves(s: State, by: number, why: 'boss' | 'rest' | 'gift' | 'food' | 'month' | 'vacation', log: Log): void {
   const to = Math.max(0, Math.min(s.maxNerves, s.nerves + by));
   if (to === s.nerves) return;
   log?.push({ t: 'nerves', from: s.nerves, to, why });
@@ -214,8 +218,8 @@ export function arrivalsFor(s: Pick<State, 'seed' | 'week' | 'calm' | 'themes' |
   const count = Math.floor(mean) + (rng() < mean % 1 ? 1 : 0);
   const month = MONTHS[monthOf(s.week)]!;
   const themes = themesOf(s.themes, s.week);
-  // Май растет ступенями. Кто именно сильнее, решает свой поток: набор дел от этого не меняется.
-  const share = MAY_SHARE[s.week - 9] ?? 0;
+  // Май и осень растут ступенями. Кто именно сильнее, решает свой поток: набор дел от этого не меняется.
+  const share = STRONG[s.week - 1]!;
   const out: Arrival[] = [];
   for (let i = 0; i < count; i++) {
     const theme = pick(rng, themes);
@@ -238,10 +242,10 @@ function startDay(s: State, log: Log): void {
   s.phase = 'day';
   s.ladleUsed = false;
   for (const a of arrivalsFor(s, s.day)) arrive(s, a, log);
-  if (has(s, 'twomin')) {
-    s.cells[s.day] = s.cells[s.day]!.filter((p) => {
+  if (has(s, 'twomin')) for (let day = s.day; day <= (isUp(s, 'twomin') ? SUNDAY : s.day); day++) {
+    s.cells[day] = s.cells[day]!.filter((p) => {
       if (p.power !== 1) return true;
-      log?.push({ t: 'done', by: 'twomin', ...who(p, s.day) });
+      log?.push({ t: 'done', by: 'twomin', ...who(p, day) });
       return false;
     });
   }
@@ -269,7 +273,7 @@ function hit(s: State, id: number, a: Action, log: Log): void {
   const { p } = findProblem(s, id)!;
   const by = hitPower(s);
   s.ladleUsed = true;
-  s.spoons--;
+  s.spoons -= hitCost(s);
   weaken(s, p, s.day, by, 'hit', log);
   // Стоматолог приходит и к тому, кто обучение пропустил: набор дел первой недели один для всех.
   if (isScripted(s) && s.day === 0 && s.nextId === 2) arrive(s, { code: AFTER_FIRST_HIT, power: KINDS[AFTER_FIRST_HIT].power, sticker: null }, log);
@@ -301,6 +305,7 @@ function eat(s: State, slot: number, id: number | undefined, log: Log): void {
     case 'coffee': return addSpoons(s, COFFEE, 'food', log);
     case 'energy': s.debt += ENERGY_DEBT; return addSpoons(s, ENERGY, 'food', log);
     case 'tea': return addNerves(s, TEA, 'food', log);
+    case 'firework': return launch(s, log);
     case 'pelmeni': return weaken(s, target!.p, target!.day, PELMENI, 'food', log);
     case 'ice':
       target!.p.iced = true;
@@ -325,10 +330,14 @@ export const GIFT_NERVES = 1;
 export const GIFT_COUPONS = 3;
 export const BOMB = 5;
 
+export interface Aging { code: KindCode; power: number; age: number; iced: boolean }
+/** После такого исхода дела на дверце нет. */
+export const hasLeft = (f: NightFate): boolean => f === 'gone' || f === 'nerve' || f === 'coupons';
+
 /** Что станет с делом за одну ночь по его характеру. Меняет силу и возраст, возвращает исход. */
-export function ageOne(p: { code: KindCode; power: number; age: number; iced: boolean }, evening: number, s: Pick<State, 'habits'>): NightFate {
+export function ageOne(p: Aging, evening: number, s: Pick<State, 'habits' | 'up'>): NightFate {
   if (p.iced || isQuiet(s, evening)) return 'same';
-  const fast = has(s, 'melt') ? 1 : 0;
+  const fast = meltBy(s);
   p.age++;
   switch (KINDS[p.code].nature) {
     case 'plus1': p.power += 1; return 'grow';
@@ -343,6 +352,20 @@ export function ageOne(p: { code: KindCode; power: number; age: number; iced: bo
   }
 }
 
+/**
+ * Вся ночь после вечера evening для дела, которое лежит в клетке day: мороз, длинная ночь, привычки, характер.
+ * Единственное место, где это решается: по нему же считают прогноз, линии знакомых и боты.
+ */
+export function liveNight(p: Aging, evening: number, day: number, s: Pick<State, 'habits' | 'up' | 'seed' | 'week'>): NightFate {
+  const marks = marksOf(s);
+  if (marks.frost === day) return 'same';
+  const first = ageOne(p, evening, s);
+  // Ушло на первом проходе – второго нет.
+  if (marks.clock !== evening || hasLeft(first)) return first;
+  const second = ageOne(p, evening, s);
+  return second === 'same' ? first : second;
+}
+
 function night(s: State, log: Log): void {
   const evening = s.day;
   for (let day = evening + 1; day <= SUNDAY; day++) {
@@ -352,7 +375,7 @@ function night(s: State, log: Log): void {
     for (const p of cell) {
       p.fresh = false;
       const from = p.power;
-      const fate = ageOne(p, evening, s);
+      const fate = liveNight(p, evening, day, s);
       const w = log && who(p, day);
       if (log && w) {
         if (fate === 'grow') log.push({ t: 'grow', ...w, from, to: p.power });
@@ -364,7 +387,7 @@ function night(s: State, log: Log): void {
       }
       if (fate === 'nerve') addNerves(s, GIFT_NERVES, 'gift', log);
       if (fate === 'coupons') setCoupons(s, s.coupons + GIFT_COUPONS, 'gift', log);
-      if (fate === 'gone' || fate === 'nerve' || fate === 'coupons') { p.power = 0; left = true; }
+      if (hasLeft(fate)) { p.power = 0; left = true; }
       else reveal(p, day, log);
     }
     if (left) cell = s.cells[day] = cell.filter((p) => p.power > 0);
@@ -424,18 +447,36 @@ function meetOnce(s: State, day: number, log: Log): boolean {
 function startSunday(s: State, log: Log): void {
   s.phase = 'boss';
   const cell = s.cells[SUNDAY]!;
-  s.extraHits = has(s, 'brunch') ? BRUNCH_HITS : 0;
-  if (!cell.length) {
+  s.extraHits = brunchHits(s);
+  const year = s.week === WEEKS ? yearBosses(s) : [];
+  if (!cell.length && !year.length) {
     s.boss = null;
     log?.push({ t: 'rest' });
     addNerves(s, 2, 'rest', log);
     return;
   }
-  const from: BossPart[] = cell.map((p) => ({ id: p.id, code: p.code, power: p.power, parts: p.parts })).sort((a, b) => b.power - a.power);
+  if (year.length) log?.push({ t: 'year', bosses: topOf(s.stats), power: yearPower(s) });
+  const from: BossPart[] = [...cell.map((p) => ({ id: p.id, code: p.code, power: p.power, parts: p.parts })), ...year].sort((a, b) => b.power - a.power);
   const power = from.reduce((sum, p) => sum + p.power, 0);
   s.cells[SUNDAY] = [];
   s.boss = { power, max: power, coupons: 0, from };
   log?.push({ t: 'boss', power, from });
+}
+
+/** Три самых больших босса захода возвращаются половиной силы. */
+const yearBosses = (s: State): BossPart[] => {
+  const parts = yearParts(s);
+  return topOf(s.stats).map((b, i) => ({ id: s.nextId++, code: b.codes[0]!, power: parts[i]!, parts: b.codes }));
+};
+
+const isExact = (s: State): boolean => has(s, 'perfect') && hitsLeft(s) === 0;
+
+/** Фейерверк: босс слабеет сразу на десять, купонов за это нет. */
+function launch(s: State, log: Log): void {
+  const boss = s.boss!, from = boss.power;
+  boss.power = Math.max(0, from - FIREWORK);
+  log?.push({ t: 'firework', from, to: boss.power });
+  if (boss.power === 0) log?.push({ t: 'bossDown', power: boss.max, exact: isExact(s) });
 }
 
 function hitBoss(s: State, log: Log): void {
@@ -448,18 +489,22 @@ function hitBoss(s: State, log: Log): void {
   boss.power--;
   boss.coupons++;
   log?.push({ t: 'bossHit', from: boss.power + 1, to: boss.power, with: kind });
-  if (boss.power === 0) log?.push({ t: 'bossDown', power: boss.max, exact: has(s, 'perfect') && hitsLeft(s) === 0 });
+  if (boss.power === 0) log?.push({ t: 'bossDown', power: boss.max, exact: isExact(s) });
+}
+
+/** Побежденный босс встает в тройку самых больших; при равной силе раньше тот, что раньше побежден. */
+function remember(s: State, b: TopBoss): void {
+  const { stats } = s;
+  stats.top = [...topOf(stats), b].sort((x, y) => y.power - x.power).slice(0, 3);
+  if (!stats.best || b.power > stats.best.power) stats.best = b;
 }
 
 function endSunday(s: State, log: Log): void {
   const boss = s.boss;
   if (boss && boss.power === 0) {
-    const exact = has(s, 'perfect') && hitsLeft(s) === 0;
     s.stats.bosses++;
-    if (!s.stats.best || boss.max > s.stats.best.power) {
-      s.stats.best = { power: boss.max, week: s.week, codes: [...new Set(boss.from.map((p) => p.code))].slice(0, 3) };
-    }
-    setCoupons(s, s.coupons + boss.coupons * (exact ? 2 : 1), 'boss', log);
+    remember(s, { power: boss.max, week: s.week, codes: [...new Set(boss.from.map((p) => p.code))].slice(0, 3) });
+    setCoupons(s, s.coupons + boss.coupons * (isExact(s) ? perfectBy(s) : 1), 'boss', log);
   } else if (boss) {
     setCoupons(s, s.coupons + Math.floor(boss.coupons / 2), 'boss', log);
     const amount = biteOf(s, boss.power);
@@ -472,10 +517,15 @@ function endSunday(s: State, log: Log): void {
     addNerves(s, -amount, 'boss', log);
   }
   s.boss = null;
-  s.carry = has(s, 'stash') ? Math.min(STASH_MAX, s.spoons) : 0;
+  s.carry = Math.min(stashMax(s), s.spoons);
   if (s.nerves <= 0) { s.phase = 'lost'; log?.push({ t: 'lose' }); return; }
   s.stats.weeks++;
   if (s.week === WEEKS) { s.phase = 'won'; log?.push({ t: 'win' }); return; }
+  if (s.week === HALF) {
+    log?.push({ t: 'vacation' });
+    setCoupons(s, s.coupons + VACATION_PAY, 'vacation', log);
+    addNerves(s, s.maxNerves, 'vacation', log);
+  }
   s.phase = 'shop';
   s.shop = isScripted(s) ? { habits: FIRST_SHOP.habits.slice(), foods: FIRST_SHOP.foods.slice(), rerolls: 0 } : makeShelves(s, 0);
 }
@@ -484,9 +534,14 @@ function endSunday(s: State, log: Log): void {
 
 function makeShelves(s: State, rerolls: number): { habits: (Habit | null)[]; foods: (Food | null)[]; rerolls: number } {
   const rng = stream(s.seed, STREAM.shop, s.week, rerolls);
+  const fresh = shuffle(rng, HABITS.filter((h) => !has(s, h)));
+  const foods = shuffle(rng, FOODS);
+  // После отпуска слева – своя привычка, но сильнее. Усиливать нечего – и слева новая; новых нет – и справа усиление.
+  const better = s.week >= HALF ? shuffle(rng, s.habits.filter((h) => !isUp(s, h))) : [];
+  const december = s.week >= FIREWORK_SHOPS.from && s.week <= FIREWORK_SHOPS.to;
   return {
-    habits: shuffle(rng, HABITS.filter((h) => !has(s, h))).slice(0, 2),
-    foods: shuffle(rng, FOODS).slice(0, 2),
+    habits: better.length ? [better[0]!, ...[...fresh, ...better.slice(1)].slice(0, 1)] : fresh.slice(0, 2),
+    foods: december ? ['firework', foods[0]!] : foods.slice(0, 2),
     rerolls,
   };
 }
@@ -495,7 +550,13 @@ function buy(s: State, offer: number, replace: number | undefined, log: Log): vo
   const shop = s.shop!;
   const isHabit = offer < 2;
   const item = (isHabit ? shop.habits[offer] : shop.foods[offer - 2])!;
-  pay(s, PRICES[item], log);
+  pay(s, priceOf(s, item), log);
+  if (isUpgrade(s, item)) {
+    s.up = [...(s.up ?? []), item as Habit];
+    shop.habits[offer] = null;
+    log?.push({ t: 'bought', offer, item, replaced: null, up: true });
+    return;
+  }
   const put = <T extends Habit | Food>(list: T[], x: T, max: number): { list: T[]; replaced: T | null } => {
     if (list.length < max) return { list: [...list, x], replaced: null };
     return { list: list.map((y, i) => (i === replace ? x : y)), replaced: list[replace!]! };
@@ -504,11 +565,21 @@ function buy(s: State, offer: number, replace: number | undefined, log: Log): vo
   if (isHabit) {
     const r = put(s.habits, item as Habit, MAX_HABITS);
     s.habits = r.list; replaced = r.replaced; shop.habits[offer] = null;
+    // Заменил усиленную – усиление пропало.
+    if (s.up) s.up = s.up.filter((h) => h !== replaced);
   } else {
     const r = put(s.foods, item as Food, MAX_FOODS);
     s.foods = r.list; replaced = r.replaced; shop.foods[offer - 2] = null;
   }
   log?.push({ t: 'bought', offer, item, replaced });
+}
+
+/** Накопилось за лето: четыре разных растущих дела сентября со вторника по пятницу. Удваивающихся нет: к пятнице они вырастали до сотни. */
+function pileUp(s: State): void {
+  const codes = themesOf(s.themes, s.week).flatMap((t) => KINDS_BY_THEME[t]).filter((c) => KINDS[c].nature === 'plus1' || KINDS[c].nature === 'plus2');
+  shuffle(stream(s.seed, STREAM.summer), codes).slice(0, SUMMER.powers.length).forEach((code, i) => {
+    s.cells[i + 1] = [{ id: s.nextId++, code, power: SUMMER.powers[i]!, age: SUMMER.age, sticker: null, parts: [code], fresh: false, iced: false }];
+  });
 }
 
 function newWeek(s: State, log: Log): void {
@@ -526,6 +597,7 @@ function newWeek(s: State, log: Log): void {
     log?.push({ t: 'month', month: monthOf(s.week) });
     addNerves(s, 3, 'month', log);
   }
+  if (s.week === HALF + 1) pileUp(s);
   log?.push({ t: 'week', week: s.week });
 }
 
