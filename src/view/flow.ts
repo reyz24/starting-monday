@@ -1,9 +1,11 @@
 // Ход игры на экране: утро, день, ночь, воскресенье, магазин. Состояние меняется сразу, сцены его догоняют.
 import { Container } from 'pixi.js';
+import { HALF, WEEKS, themesOf } from '../core/content.ts';
 import type { GameEvent } from '../core/types.ts';
 import { L, T, fill } from '../i18n/index.ts';
 import { atlasesFor, bakeNight, keepOnly, loadAtlas, loadRelief } from './assets.ts';
 import { sfx } from './audio.ts';
+import { BackScene } from './back.ts';
 import { BossScene } from './boss.ts';
 import type { Door } from './door.ts';
 import { pill, popPill } from './marks.ts';
@@ -15,6 +17,9 @@ import { magnetText, plate, sprite, textTexture } from './text.ts';
 import { EndScene } from './end.ts';
 import { clock, ease, forget, tween, wait } from './juice.ts';
 import type { Scene } from './scene.ts';
+
+/** Буквы на бумажке месяца: март, апрель, май, сентябрь, октябрь, ноябрь, декабрь. */
+const MONTH_COLORS = ['#2EC4E6', '#35C46B', '#FF4B4B', '#FF8A3D', '#9B5CF6', '#FF6B7D', '#2F8BFF'];
 
 export class Flow {
   readonly door: Door;
@@ -66,15 +71,15 @@ export class Flow {
   private async dawn(): Promise<void> {
     const { door } = this, { game } = door;
     const first = game.teaching && door.state.day === 0;
-    // По ссылке ?from=may обучения не видели: памятка и там.
-    const memo = (game.may || (door.state.scripted && door.state.week === 2)) && door.state.day === 0 && !game.seen('card');
+    // По ссылке ?from=may или ?from=december обучения не видели: памятка и там.
+    const memo = (game.demo || (door.state.scripted && door.state.week === 2)) && door.state.day === 0 && !game.seen('card');
     if (first || memo) {
       door.setNight(false);
       door.hud.set(door.state);
       // Пока открыта карточка, сцена стоит, и нажатия идут в нее, а не в ускорение.
       door.playing = false;
       door.mark = 'lesson';
-      if (memo) { await memoCard(door, game.may ? L.card.titleMay : L.card.title); game.see('card'); await this.prepare(); }
+      if (memo) { await memoCard(door, game.demo === 'may' ? L.card.titleMay : L.card.title); game.see('card'); await this.prepare(); }
       if (first && !game.seen('goal')) { if (await goalCard(door) === 'skip') this.tutor.skip(); else game.see('goal'); }
       if (first && game.teaching) await this.tutor.passed('spoons');
     }
@@ -95,7 +100,7 @@ export class Flow {
     await door.cal.go(door.state.day, door.cal.today === door.state.day);
     const early = events.filter((e) => e.t === 'done');
     if (!early.length) door.playing = false;
-    door.say('morning', true);
+    if (door.state.week === HALF + 1 && door.state.day === 0) door.hud.note(L.fall.note); else door.say('morning', true);
     if (this.wind) { this.wind = false; popPill(door.signs, fill(L.captions.wind, { n: door.state.boost ?? 0 }), 'good', 237, 712, 2500); }
     else if (door.state.day === 0 && door.state.week > 1) popPill(door.signs, fill(L.captions.monday, { n: door.state.spoons }), 'good', 237, 712, 2200);
     await door.arrive(events);
@@ -115,9 +120,18 @@ export class Flow {
     sfx.setMood('sunday');
     if (door.cal.today !== 6) await door.cal.go(6);
     door.hud.set(door.state);
+    // Боссы года бывают из тем, которых в декабре на дверце нет.
+    if (door.state.week === WEEKS) await Promise.all(atlasesFor(door.state).map(loadAtlas));
     const boss = this.open(new BossScene(door, this.night));
     await boss.play(events);
     if (door.state.phase === 'lost' || door.state.phase === 'won') { await this.end(boss); return; }
+    if (door.state.week === HALF) {
+      // Дела сентября висят на дверце раньше, чем придет утро: их картинки нужны сразу после магазина.
+      for (const t of themesOf(door.state.themes, HALF + 1)) void loadAtlas(t).catch(() => {});
+      const back = this.open(new BackScene(door));
+      await back.play();
+      void back.leave().then(() => this.shut(back));
+    }
     await this.shop(boss);
   }
 
@@ -137,8 +151,11 @@ export class Flow {
     this.tutor.shop = null;
     this.shut(shop);
     door.hud.faces('egg');
+    await Promise.all(atlasesFor(door.state).map(loadAtlas));
     void door.cal.go(0, true);
     door.sync(true);
+    // Записка про отпуск свое отвисела: холодильник встречает раньше, чем придут дела.
+    if (door.state.week === HALF + 1) door.hud.note(L.fall.note);
     const month = events.find((e) => e.t === 'month');
     const more = events.find((e) => e.t === 'nerves' && e.why === 'month');
     if (month?.t === 'month') await this.month(month.month, more?.t === 'nerves' ? more.to - more.from : 0);
@@ -161,7 +178,7 @@ export class Flow {
     const c = new Container(); c.position.set(800, 450);
     c.addChild(sprite(plate(860, 260, 20, '#FFFBF0', { shadow: 4 })));
     const [name, ...rest] = T.newMonth[m]!.split('. ');
-    const a = sprite(magnetText(name!.toUpperCase(), 84, ['#2EC4E6', '#35C46B', '#FF4B4B'][m]!)); a.y = -34;
+    const a = sprite(magnetText(name!.toUpperCase(), 84, MONTH_COLORS[m]!)); a.y = -34;
     const b = sprite(textTexture(rest.join('. '), { size: 40, color: '#3a2b52', font: 'Caveat', wrap: 780, fit: 90 })); b.y = 62;
     c.addChild(a, b);
     if (door.game.unlocked) { const u = sprite(textTexture(T.unlocked(T.fridges[door.game.unlocked].name), { size: 24, color: '#9B5CF6' })); u.y = 106; c.addChild(u); door.game.unlocked = null; }
@@ -181,9 +198,10 @@ export class Flow {
     door.playing = true;
     sfx.setMood('day');
     const scene = this.open(new EndScene(door));
-    const choice = await scene.play();
-    // Заход по ссылке ?from=may живет в памяти вкладки: новый начинается уже на обычном адресе.
-    if (choice === 'quit' || (choice === 'fresh' && door.game.may)) { door.onQuit(); return; }
+    // Новый год: под открыткой ничего не видно, темы боссов года больше не нужны.
+    const choice = await scene.play(() => { this.shut(before); keepOnly([...atlasesFor(door.state), 'work']); });
+    // Заход по ссылке ?from=… живет в памяти вкладки: новый начинается уже на обычном адресе.
+    if (choice === 'quit' || (choice === 'fresh' && door.game.demo)) { door.onQuit(); return; }
     this.wind = choice === 'retry';
     if (this.wind) door.game.retry(); else door.game.start();
     await Promise.all(atlasesFor(door.state).map(loadAtlas));

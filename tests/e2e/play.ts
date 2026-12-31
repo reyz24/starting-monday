@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 import type { State } from '../../src/core/types.ts';
 import { KINDS } from '../../src/core/content.ts';
+import { hitCost } from '../../src/core/marks.ts';
+import { refuse } from '../../src/core/rules.ts';
 import { LONG, clickAt, drag, errors, hit, lesson, state, type Look } from './helpers.ts';
 
-export type Where = 'title' | 'lesson' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end';
+export type Where = 'title' | 'lesson' | 'busy' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'back' | 'shop' | 'end';
 /** Ждет, пока экран снова слушает игрока. */
 export async function where(page: Page): Promise<Where> {
   await page.waitForFunction(() => window.__sm?.scene !== 'busy' && window.__sm?.idle !== undefined, null, { timeout: 60_000 * LONG });
@@ -35,7 +37,8 @@ export async function dayMove(page: Page, s: State): Promise<void> {
   const nature = KINDS[p.code].nature;
   const grows = ['double', 'plus1', 'plus2', 'bomb3'].includes(nature);
   const boss = s.cells[6]!.reduce((n, x) => n + x.power, 0);
-  if (s.spoons > 0 && (grows || boss + p.power > s.spoons)) { await hit(page, p.code); await page.waitForTimeout(20); return; }
+  // В больной день одной ложки на удар мало.
+  if (s.spoons >= hitCost(s) && (grows || boss + p.power > s.spoons)) { await hit(page, p.code); await page.waitForTimeout(20); return; }
   const free = p.sticker === 'urgent' ? s.day + 1 : 6;
   await settle(page);
   await drag(page, p.code, free);
@@ -53,7 +56,9 @@ export async function playUntil(page: Page, stop: (s: State, w: Where) => boolea
     else if (w === 'giveup') await clickAt(page, 1340, 660);
     else if (w === 'photo') { await settle(page); await clickAt(page, 1290, 510); }
     else if (w === 'rest') { await settle(page); await clickAt(page, 1400, 650); }
-    else if (w === 'shop') { await settle(page); if (!s.habits.length || s.coupons > 9) await clickAt(page, 520, 250); await settle(page); await clickAt(page, 1455, 679); }
+    else if (w === 'back') { await settle(page); await clickAt(page, 800, 780); }
+    // Берет, если есть место и купоны: окно замены простому игроку ни к чему.
+    else if (w === 'shop') { await settle(page); if ((!s.habits.length || s.coupons > 9) && !refuse(s, { t: 'buy', offer: 0 })) await clickAt(page, 520, 250); await settle(page); await clickAt(page, 1455, 679); }
     else throw new Error(`неожиданный экран ${w}, неделя ${s.week}, фаза ${s.phase}`);
     await page.waitForTimeout(15);
   }

@@ -2,7 +2,8 @@
 import { Container, Graphics } from 'pixi.js';
 import { FIRST_ARRIVALS, TIPS, type LessonKey, type TipKey } from '../core/firstWeek.ts';
 import { KINDS, SUNDAY } from '../core/content.ts';
-import { biteOf } from '../core/items.ts';
+import { biteOf, yearPower } from '../core/items.ts';
+import type { MarkKey } from '../core/marks.ts';
 import type { Link } from '../core/links.ts';
 import { sundayForecast, tagOf, type Tag } from '../core/preview.ts';
 import type { GameEvent, KindCode, Problem, State } from '../core/types.ts';
@@ -330,8 +331,13 @@ export class Tutor {
     const friends = (key: 'question' | 'known'): Lesson => this.tip(key, (s) => day(s) && !!pair(key === 'known'), both(key === 'known'), undefined, { open: () => { this.door.links.pair = pair(key === 'known') ?? null; }, close: () => { this.door.links.pair = null; } });
     const slot = (at: P): Oval[] => [{ x: at.x, y: at.y, rx: 40, ry: 42 }];
     const up = (to: P) => (n: Rect): Bow => { const x = clamp(to.x + 60, n.x + 30, n.x + n.w - 30); return { from: { x, y: n.y - 4 }, via: { x: x - 4, y: n.y - 60 }, to: { x: to.x + 8, y: to.y + 56 } }; };
-    const drinks = (s: State): number => s.foods.findIndex((f) => f === 'coffee' || f === 'energy');
+    const drinks = (s: State): number => s.foods.findIndex((f) => f === 'coffee' || f === 'energy' || f === 'firework');
+    const week = (key: MarkKey): Lesson => this.tip(key, (s) => day(s) && !!this.door.cal.markAt(key), () => { const at = this.door.cal.markAt(key); return at ? [{ ...at, rx: 40, ry: 41 }] : []; });
+    const starred = (s: State): number => s.habits.findIndex((h) => s.up?.includes(h));
     const list: Record<TipKey, Lesson> = {
+      clock: week('clock'), sick: week('sick'), frost: week('frost'),
+      star: this.tip('star', (s) => day(s) && starred(s) >= 0, () => { const i = starred(this.door.state); return i < 0 ? [] : slot(this.door.hud.habitAt(i)); }, undefined, { place: { x: 700, y: 360, w: 380 }, arrow: (n) => up(this.door.hud.habitAt(Math.max(0, starred(this.door.state))))(n) }),
+      year: this.tip('year', (s) => day(s) && s.week >= 25 && yearPower(s) > 0, () => [{ x: 1206, y: 88, rx: 104, ry: 72 }], (s) => ({ n: yearPower(s) }), { place: { x: 1010, y: 346, w: 396 }, arrow: (n) => ({ from: { x: n.x + n.w * 0.62, y: n.y - 4 }, via: { x: n.x + n.w * 0.62 + 20, y: n.y - 50 }, to: { x: 1196, y: 172 } }) }),
       short: this.tip('short', (s) => day(s) && gap(s) > 0 && biteOf(s, gap(s)) > 0, () => [FOREST], (s) => { const f = sundayForecast(s); return { boss: f.power, spoons: f.hits, n: gap(s), bite: Math.min(s.nerves, biteOf(s, gap(s))) }; }),
       noSpoons: this.tip('noSpoons', (s) => day(s) && s.spoons === 0 && s.cells[s.day]!.length > 0, () => [SPOONS]),
       lastFood: this.tip('lastFood', (s) => s.phase === 'boss' && this.door.mark === 'giveup' && drinks(s) >= 0, () => { const i = drinks(this.door.state); return i < 0 ? [] : slot(this.door.hud.foodAt(i)); }, undefined, { place: { x: 420, y: 440, w: 372 } }),

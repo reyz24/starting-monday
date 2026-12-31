@@ -1,7 +1,7 @@
 // Морозилка сверху и рейлинг снизу: все, что вокруг календаря.
 import { Container, Graphics, Sprite } from 'pixi.js';
-import { FRIDGES, MAX_FOODS, MAX_HABITS, WEEKS, monthOf } from '../core/content.ts';
-import { hitsLeft } from '../core/items.ts';
+import { FRIDGES, HALF, MAX_FOODS, MAX_HABITS, WEEKS, monthOf } from '../core/content.ts';
+import { hitsLeft, isUp } from '../core/items.ts';
 import type { Food, Habit, State } from '../core/types.ts';
 import { L, T, fill } from '../i18n/index.ts';
 import { nightFilter, piece, put, ui } from './assets.ts';
@@ -18,6 +18,13 @@ export const NOTE = { x: 1420, y: 86 };
 type EggFace = 'egg' | 'eggSleep' | 'eggFear';
 interface Goods { root: Container; s: Sprite; item: Habit | Food; bounce: Spring; phase: number; home: { x: number; y: number }; held: boolean }
 
+/** Звезда усиления у привычки: s – ее размер, x и y – место от середины вещи. */
+export function upStar(x: number, y: number, s: number): Sprite {
+  const star = ui('up');
+  star.scale.set(star.scale.x * s); star.position.set(x, y);
+  return star;
+}
+
 const slotTexture = (food: boolean) => cached(`slot${food}`, () => paint(80, 80, 40, 40, (g) => {
   g.beginPath();
   if (food) g.roundRect(-27, -27, 54, 54, 13); else g.arc(0, 0, 26, 0, 7);
@@ -32,6 +39,8 @@ export class Hud {
   private readonly bright = new Container();
   private readonly title = sprite(chromeText('', 62));
   private readonly week = label('', { size: 20, color: '#0d4a43', weight: 800, align: 'left' });
+  /** До отпуска – открытка с пальмой, после – с елкой. */
+  private readonly cards = [ui('card'), ui('cardY')];
   private readonly cardText = label('', { size: 13, color: '#1E1B2E' });
   private readonly couponNumber = sprite(magnetText('0', 54, '#FF6FB1', false));
   private readonly spoonNumber = sprite(magnetText('0', 66, '#FFC22E', false));
@@ -87,13 +96,13 @@ export class Hud {
       const c = ui('coupon'); c.position.set(COUPON.x + dx!, COUPON.y + dy!); c.rotation = r!; c.scale.set(c.scale.x * 0.86); this.couponPile.addChild(c);
     });
     this.couponNumber.position.set(COUPON.x + 58, COUPON.y + 34); this.couponNumber.rotation = 0.1;
-    const card = ui('card'); card.position.set(1206, 84); card.rotation = 0.07;
+    for (const card of this.cards) { card.position.set(1206, 84); card.rotation = 0.07; }
     this.cardText.position.set(1204, 122); this.cardText.rotation = 0.07;
     const { energy, nerves, coupons, habits, food } = this.captions;
     energy.position.set(100, 856); nerves.position.set(1259, 829); coupons.position.set(1036, 138); habits.position.set(606, 134); food.position.set(874, 134);
     this.couponPile.addChild(this.couponNumber, coupons);
     this.slots.addChild(habits, food);
-    dim.addChild(this.couponPile, card, this.cardText);
+    dim.addChild(this.couponPile, ...this.cards, this.cardText);
     dim.addChild(ui('rail'), this.spoonRow);
     this.spoonNumber.position.set(104, 800); this.spoonNumber.rotation = -0.1;
     dim.addChild(this.spoonNumber, this.eggRow, this.tray, energy, nerves);
@@ -119,9 +128,12 @@ export class Hud {
   /** Приводит все к состоянию. На воскресенье считаются все удары, в будни только ложки. */
   set(s: State): void {
     const sunday = s.phase === 'boss';
-    this.weekString = T.week(T.months[monthOf(s.week)]!, s.week);
+    // До отпуска о второй половине молчим: это сюрприз.
+    const fall = s.week > HALF, month = T.months[monthOf(s.week)]!;
+    this.weekString = fall ? fill(L.fall.week, { month, n: s.week - HALF }) : T.week(month, s.week);
     this.setWeek();
-    setLabel(this.cardText, textTexture(T.vacation(WEEKS - s.week + 1), { size: 13.2, color: '#1E1B2E', weight: 800, wrap: 150, fit: 18 }));
+    this.cards[0]!.visible = !fall; this.cards[1]!.visible = fall;
+    setLabel(this.cardText, textTexture(fall ? fill(L.fall.newYear, { n: WEEKS - s.week + 1 }) : T.vacation(HALF - s.week + 1), { size: 13.2, color: '#1E1B2E', weight: 800, wrap: 150, fit: 18 }));
     this.setTitle(s.day);
     this.setCoupons(s.coupons);
     this.setSpoons(s, sunday);
@@ -152,9 +164,9 @@ export class Hud {
   }
 
   addCoupon(n: number): void { this.setCoupons(this.shownCoupons + n); }
-  /** Удар: у числа ложек всплывает «–1». */
-  minus(): void {
-    const s = label('–1', { size: 38, color: '#FF3B3B', outline: '#ffffff' });
+  /** Удар: у числа ложек всплывает «–1», в больной день «–2». */
+  minus(cost = 1): void {
+    const s = label(`–${cost}`, { size: 38, color: '#FF3B3B', outline: '#ffffff' });
     s.position.set(142, 762);
     this.bright.addChild(s);
     void tween(600, (k) => { if (!s.destroyed) { s.y = 762 - 34 * k; s.alpha = Math.min(1, (1 - k) * 2.5); s.scale.set(Math.min(1, 0.6 + k * 4)); } }, (k) => k, AMBIENT).then(() => { if (!s.destroyed) s.destroy(); });
@@ -218,7 +230,7 @@ export class Hud {
   faces(f: EggFace): void { if (f !== this.face) { this.face = f; for (const e of this.eggs) this.drawEgg(e); } }
 
   private setGoods(s: State): void {
-    const keys = `${s.habits.join()}|${s.foods.join()}`;
+    const keys = `${s.habits.join()}|${s.foods.join()}|${s.up?.join() ?? ''}`;
     if (keys === this.keys) return;
     this.keys = keys;
     this.goodsLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
@@ -228,6 +240,7 @@ export class Hud {
       const x = put('goods', item);
       x.scale.set(x.scale.x * k);
       root.addChild(x); root.position.set(home.x, home.y);
+      if (isUp(s, item as Habit)) root.addChild(upStar(20, 21, 0.56));
       this.goodsLayer.addChild(root);
       this.goods.push({ root, s: x, item, bounce: new Spring(1, 4, 0.25), phase: this.goods.length * 0.37, home, held: false });
     };

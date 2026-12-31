@@ -1,7 +1,8 @@
 // Дверца холодильника: день, ночь и босс происходят на одном экране.
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { KINDS, MAX_FOODS, MAX_HABITS, SUNDAY } from '../core/content.ts';
-import { NEEDS_TARGET, biteOf } from '../core/items.ts';
+import { HALF, KINDS, MAX_FOODS, MAX_HABITS, SUNDAY } from '../core/content.ts';
+import { NEEDS_TARGET, biteOf, isUp, listDays, yearDue, yearPower } from '../core/items.ts';
+import { hitCost, marksOf, type MarkKey } from '../core/marks.ts';
 import { problemName } from '../core/names.ts';
 import { forecast, sundayForecast, tagOf } from '../core/preview.ts';
 import { arrivalsFor, refuse } from '../core/rules.ts';
@@ -29,6 +30,10 @@ export const ICONS: Record<'C' | 'G' | 'E' | 'M', OutcomeIcon> = { C: 'door', G:
 const chip = (hot: boolean, w: number) => cached(`chip|${hot}|${w}`, () => paint(w + 8, 68, w / 2 + 4, 34, (g) => {
   g.beginPath(); g.roundRect(-w / 2, hot ? -30 : -26, w, hot ? 60 : 52, hot ? 18 : 16); g.fillStyle = hot ? '#9B5CF6' : 'rgba(155,92,246,.18)'; g.fill();
 }));
+
+/** Имя и действие вещи; у усиленной привычки действие новое. */
+export const goodsText = (s: State, item: Habit | Food, up = isUp(s, item as Habit)): { name: string; text: string } =>
+  ({ name: T.goods[item].name, text: up ? L.fall.up[item as Habit] : T.goods[item].text });
 
 export class Door {
   readonly root = new Container();
@@ -59,14 +64,15 @@ export class Door {
   private readonly bubble = new Container();
   private bubbleUntil = 0;
   private bubbleOf: Card | null = null;
+  /** «Список дел»: листки с гостями на завтра и, с усилением, на послезавтра. */
   private readonly tomorrow = new Container();
-  private tomorrowKey = '';
+  private readonly slips: { root: Container; key: string }[] = [];
   private zones: Zone[] = [];
   private readonly offs: (() => void)[] = [];
   /** Идет ночь, утро или сцена: щелчки ее ускоряют. */
   playing = false;
   /** Какой экран ждет игрока: для тестов и отладки. */
-  mark: 'lesson' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'shop' | 'end' = 'day';
+  mark: 'lesson' | 'day' | 'boss' | 'giveup' | 'photo' | 'rest' | 'back' | 'shop' | 'end' = 'day';
   isNight = false;
   held: Card | null = null;
   private hot = -1;
@@ -76,6 +82,8 @@ export class Door {
   private tapped = 0;
   onSleep: () => void = () => {};
   onMenu: () => void = () => {};
+  /** Фейерверк ушел в босса: дальше показывает сцена боя. */
+  onLaunch: (events: GameEvent[], from: Point) => void = () => {};
   /** «На главную» с экрана победы или поражения. */
   onQuit: () => void = () => {};
   /** Дела молчат, пока говорит урок. */
@@ -101,6 +109,7 @@ export class Door {
     this.menuButton();
     this.helpButton();
     this.infoZones();
+    for (const key of ['clock', 'sick', 'frost'] as const) this.markZone(key);
     this.hud.shows = () => { const t = game.teaching, late = this.state.phase === 'boss' || this.state.phase === 'shop'; return { goods: !t, coupons: !t || late, note: !t }; };
     this.offs.push(onFrame((dt) => this.update(dt)));
     this.offs.push(stage.onResize(() => this.cover()));
@@ -203,7 +212,11 @@ export class Door {
   private infoZones(): void {
     const s = (): State => this.state;
     const add = (key: 'spoons' | 'nerves' | 'coupons' | 'goal' | 'boss' | 'habitSlot' | 'foodSlot', hit: (x: number, y: number) => boolean, x: number, y: number, grow: 'up' | 'down'): void => {
-      const open = (ms?: number): void => { const [head, body] = L.hover[key]; this.showInfo(head!, body!, x, y, grow, ms); };
+      const open = (ms?: number): void => {
+        // После отпуска цель другая, и в ней сразу видно, что вернется 31 декабря.
+        const [head, body] = key === 'goal' && s().week > HALF ? L.fall.goal : L.hover[key];
+        this.showInfo(head!, fill(body!, { n: yearPower(s()) }), x, y, grow, ms);
+      };
       this.zone({
         z: 3, cursor: 'help', hit: (px, py) => !this.playing && this.armed < 0 && hit(px, py),
         hover: (on) => { this.hideInfo(); if (on) this.infoAt = { t: clock.now + 0.35, open }; },
@@ -219,12 +232,22 @@ export class Door {
     add('foodSlot', (x, y) => this.hud.shows().goods && s().foods.length < MAX_FOODS && inRect(this.hud.foodAt(s().foods.length).x - 32, 50, (MAX_FOODS - s().foods.length) * 68, 98)(x, y), 874, 176, 'down');
   }
 
+  /** Магниты пометок недели объясняют себя, как все остальное. */
+  private markZone(key: MarkKey): void {
+    const open = (ms?: number): void => { const at = this.cal.markAt(key), [head, body] = L.fall.marks[key]; if (at) this.showInfo(head!, body!, at.x, 268, 'down', ms); };
+    this.zone({
+      z: 11, cursor: 'help', hit: (x, y) => { const at = this.playing || this.armed >= 0 || this.isNight || this.state.phase !== 'day' ? null : this.cal.markAt(key); return !!at && Math.hypot(x - at.x, y - at.y) < 34; },
+      hover: (on) => { this.hideInfo(); if (on) this.infoAt = { t: clock.now + 0.35, open }; },
+      tap: () => open(3500),
+    });
+  }
+
   /** Что значит бирка дела: общий текст характера, а если часть срока прошла – сколько осталось. */
   private meaning(p: Problem): string {
     const t = tagOf(this.state, p), now = L.hover.now, nature = KINDS[p.code].nature;
     const base = (k: keyof typeof L.natures): string => L.natures[k][1]!;
     switch (t.t) {
-      case 'iced': return now.iced;
+      case 'iced': return p.iced ? now.iced : L.fall.marks.frost[1]!;
       case 'waits': return base('flat');
       case 'leaves': return t.nights === 2 ? base('gone2') : fill(now.leaves, { n: t.nights });
       case 'boom': return t.nights === 3 ? base('bomb3') : fill(now.boom, { n: t.nights });
@@ -291,7 +314,7 @@ export class Door {
 
   private showTip(item: Habit | Food, home: Point): void {
     this.tip.removeChildren().forEach((x) => x.destroy());
-    const t = T.goods[item];
+    const t = goodsText(this.state, item);
     this.tip.addChild(sprite(plate(330, 96, 14, '#ffffff', { shadow: 2 })));
     const a = sprite(textTexture(t.name, { size: 22, color: '#1E1B2E', align: 'left' })), b = sprite(textTexture(t.text, { size: 17, color: '#5a5676', weight: 700, align: 'left', wrap: 298, fit: 44 }));
     a.position.set(-150, -26); b.position.set(-150, 14);
@@ -371,6 +394,7 @@ export class Door {
   /** Приводит карточки к состоянию ядра. Анимация силы остается за ударами. */
   sync(instant = false): void {
     const s = this.state;
+    this.cal.setMarks(marksOf(s));
     const alive = new Set<number>();
     if (s.phase === 'day' || s.phase === 'morning') s.cells.forEach((cell, day) => {
       const cards = cell.map((p) => {
@@ -399,7 +423,7 @@ export class Door {
     if (day === s.day && this.dying > 0) return;
     const col = this.cal.cols[day]!;
     const bodies = cards.map((c) => c.body);
-    const slots = day === s.day ? todaySlots(col, bodies) : futureSlots(col, bodies, day === SUNDAY, day === SUNDAY && s.phase === 'day', day === s.day + 1 && s.habits.includes('list'));
+    const slots = day === s.day ? todaySlots(col, bodies) : futureSlots(col, bodies, day === SUNDAY, day === SUNDAY && s.phase === 'day', (day > s.day && day <= Math.min(5, s.day + listDays(s))) || (day === SUNDAY && yearDue(s) > 0));
     cards.forEach((c, i) => {
       c.place(slots[i]!, instant);
       c.vinyl = day === s.day || c.held;
@@ -413,14 +437,23 @@ export class Door {
 
   private bossTape: Sprite | null = null;
   private verdict: Sprite | null = null;
+  private yearSum: Sprite | null = null;
   /** Лента с силой босса к утру воскресенья, под ней – хватит ли ложек; если нет, последние яйца боятся. */
   drawBossTape(): void {
     const s = this.state;
     const f = sundayForecast(s);
-    const show = s.phase === 'day' && s.cells[SUNDAY]!.length > 0 && !this.isNight;
+    const year = yearDue(s), show = s.phase === 'day' && (s.cells[SUNDAY]!.length > 0 || year > 0) && !this.isNight;
     const short = f.power - f.hits;
     if (!this.bossTape) { this.bossTape = new Sprite(Texture.EMPTY); this.bossTape.rotation = -0.05; this.root.addChildAt(this.bossTape, this.root.getChildIndex(this.hints)); }
     this.bossTape.visible = show;
+    // В последнюю неделю на воскресенье уже записаны трое самых больших.
+    if (!this.yearSum) { this.yearSum = new Sprite(Texture.EMPTY); this.root.addChildAt(this.yearSum, this.root.getChildIndex(this.hints)); }
+    this.yearSum.visible = show && year > 0;
+    if (this.yearSum.visible) {
+      const r = this.cal.cols[SUNDAY]!;
+      setLabel(this.yearSum, pill(fill(L.fall.yearSum, { n: year }), 'bad').texture);
+      this.yearSum.position.set(r.x + r.w / 2, 273); this.yearSum.scale.set(Math.min(1, (r.w - 14) / (this.yearSum.texture.width - 24)));
+    }
     if (!this.verdict) { this.verdict = new Sprite(Texture.EMPTY); this.root.addChildAt(this.verdict, this.root.getChildIndex(this.hints)); }
     // С конвертом про «хватит» никто не знает, а «не хватит» верно и без него.
     this.verdict.visible = show && (short > 0 || !f.envelope);
@@ -445,31 +478,35 @@ export class Door {
     }
   }
 
-  /** «Список дел»: листок с завтрашними гостями. */
+  /** «Список дел»: листок с гостями на завтра, с усилением – и на послезавтра. */
   private drawTomorrow(): void {
-    const s = this.state;
-    const show = s.habits.includes('list') && s.phase === 'day' && s.day < 5 && !this.isNight;
-    this.tomorrow.visible = show;
-    if (!show) { this.tomorrowKey = ''; return; }
-    const list = arrivalsFor(s, s.day + 1);
-    const key = `${s.week}.${s.day}.${lang}`;
-    const r = this.cal.cols[s.day + 1]!;
-    this.tomorrow.position.set(r.x + r.w / 2, 288);
-    if (key === this.tomorrowKey) return;
-    this.tomorrowKey = key;
-    this.tomorrow.removeChildren().forEach((c) => c.destroy({ children: true }));
-    this.tomorrow.addChild(sprite(cached('slip', () => paint(200, 90, 100, 42, (g) => {
+    const s = this.state, days = s.phase === 'day' && !this.isNight ? listDays(s) : 0;
+    this.tomorrow.visible = days > 0;
+    for (let i = 0; i < 2; i++) {
+      const slip = this.slips[i] ??= { root: this.tomorrow.addChild(new Container()), key: '' }, day = s.day + 1 + i;
+      slip.root.visible = i < days && day < SUNDAY;
+      if (!slip.root.visible) { slip.key = ''; continue; }
+      const r = this.cal.cols[day]!, key = `${s.week}.${day}.${i}.${lang}`;
+      slip.root.position.set(r.x + r.w / 2, 288);
+      if (key === slip.key) continue;
+      slip.key = key;
+      this.fillSlip(slip.root, day, i ? T.days[day]! : T.tomorrowList);
+    }
+  }
+  private fillSlip(root: Container, day: number, title: string): void {
+    const list = arrivalsFor(this.state, day);
+    root.removeChildren().forEach((c) => c.destroy({ children: true }));
+    root.addChild(sprite(cached('slip', () => paint(200, 90, 100, 42, (g) => {
       g.shadowColor = 'rgba(18,35,63,.3)'; g.shadowBlur = 10; g.shadowOffsetX = 4; g.shadowOffsetY = 7;
       g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-86, -32, 172, 66, 6); g.fill();
     }))));
-    const head = sprite(textTexture(list.length ? T.tomorrowList : `${T.tomorrowList}: ${T.nobody}`, { size: 14, color: '#5b4a86', weight: 800, wrap: 160, fit: 30 }));
+    const head = sprite(textTexture(list.length ? title : `${title}: ${T.nobody}`, { size: 14, color: '#5b4a86', weight: 800, wrap: 160, fit: 30 }));
     head.y = list.length ? -21 : 0;
-    this.tomorrow.addChild(head);
+    root.addChild(head);
     list.forEach((a, i) => {
-      const hidden = a.sticker === 'envelope';
-      const mini = this.miniature(a.code, a.power, hidden);
+      const mini = this.miniature(a.code, a.power, a.sticker === 'envelope');
       mini.position.set((i - (list.length - 1) / 2) * 42, 12);
-      this.tomorrow.addChild(mini);
+      root.addChild(mini);
     });
   }
   /** Маленький неподвижный портрет. */
@@ -498,11 +535,12 @@ export class Door {
   }
 
   hit(c: Card): void {
-    const before = this.hud.spoonCount;
+    const before = this.hud.spoonCount, cost = hitCost(this.state);
     const r = this.game.do({ t: 'hit', id: c.id });
     if (r.refused) {
       const y = c.slot.feet - c.box[3] * c.slot.k - 26;
       if (r.refused === 'noSpoons') { this.say('noSpoons'); this.deny('noSpoons', c.center.x, y); }
+      else if (r.refused === 'sick') this.deny('sick', c.center.x, y);
       else if (r.refused === 'tutor') this.deny('tutor', c.center.x, y);
       else sfx.play('refuse');
       c.actor?.squish(0.93);
@@ -516,7 +554,7 @@ export class Door {
     else if (done) this.say('done');
     this.hud.set(this.state);
     this.hud.canSleep = !refuse(this.state, { t: 'endDay' });
-    this.hud.minus();
+    this.hud.minus(cost);
     this.drawBossTape();
     void this.strike(c, before - 1, e.to, done, extra);
   }
@@ -746,13 +784,14 @@ export class Door {
     this.armed = -1;
     if (r.refused) {
       if (r.refused === 'useless') this.deny(food === 'ice' ? 'iced' : 'nervesFull', this.hud.foodAt(slot).x, 190);
-      else if (r.refused === 'tutor') this.deny('tutor', this.hud.foodAt(slot).x, 190);
+      else if (r.refused === 'tutor' || r.refused === 'sundayOnly' || r.refused === 'noBoss') this.deny(r.refused, this.hud.foodAt(slot).x, 190);
       else sfx.play('refuse');
       c?.actor?.squish(0.93);
       return;
     }
-    sfx.play(food === 'pelmeni' ? 'hit' : 'gulp');
     const spot = this.hud.foodAt(slot);
+    if (food === 'firework') { this.sync(); this.onLaunch(r.events, spot); return; }
+    sfx.play(food === 'pelmeni' ? 'hit' : 'gulp');
     this.fx.burst('dot', 10, spot.x, spot.y, ['#FFF8E7', '#FFC22E', '#FF8A3D'], 300);
     if (c) {
       const at = c.center;
@@ -848,7 +887,7 @@ export class Door {
     this.hideInfo();
     this.hud.set(this.state);
     this.cal.redraw();
-    this.tomorrowKey = '';
+    for (const x of this.slips) x.key = '';
     if (this.state.phase === 'day') { this.sync(); this.say('morning', true); }
     this.hideBubble();
     this.onRelabel();

@@ -4,16 +4,18 @@ import { formOf } from '../core/content.ts';
 import { biteOf, hitsLeft } from '../core/items.ts';
 import { bossName } from '../core/names.ts';
 import { refuse } from '../core/rules.ts';
-import type { BossPart, GameEvent } from '../core/types.ts';
+import type { BossPart, GameEvent, TopBoss } from '../core/types.ts';
 import { L, T, fill, lang } from '../i18n/index.ts';
 import { Actor } from './actor.ts';
-import { piece, ui } from './assets.ts';
+import { piece, put, ui } from './assets.ts';
 import { sfx } from './audio.ts';
 import { themeColors } from './card.ts';
 import type { Door } from './door.ts';
+import type { Point } from './input.ts';
 import { Spring, clamp, clock, ease, freeze, onFrame, rand, shake, slow, tween, wait } from './juice.ts';
+import { pill } from './marks.ts';
 import { Night, letters } from './night.ts';
-import { takePhoto } from './photo.ts';
+import { photoCard, takePhoto } from './photo.ts';
 import { RED, Scene } from './scene.ts';
 import { button, cached, label, magnetText, paint, ribbon, setLabel, sprite, tape } from './text.ts';
 
@@ -141,13 +143,17 @@ export class BossScene extends Scene {
     door.say('boss', true);
     this.root.addChild(this.nameLayer, this.fxLayer);
 
-    const body = new BossBody(boss.from, boss.max);
-    this.body = body;
-    body.position.set(836, 0);
-    const clip = new Graphics().rect(0, 0, 1600, 716).fill(0xffffff);
-    this.root.addChildAt(clip, this.root.getChildIndex(this.nameLayer));
-    this.root.addChildAt(body, this.root.getChildIndex(this.nameLayer));
-    body.mask = clip;
+    const build = (): BossBody => {
+      const b = this.body = new BossBody(boss.from, boss.max), clip = new Graphics().rect(0, 0, 1600, 716).fill(0xffffff);
+      b.position.set(836, 0);
+      this.root.addChildAt(clip, this.root.getChildIndex(this.nameLayer));
+      this.root.addChildAt(b, this.root.getChildIndex(this.nameLayer));
+      b.mask = clip;
+      return b;
+    };
+    const year = events.find((e) => e.t === 'year');
+    // Со снимками босс собирается, только когда они улетели: маска, не показанная до масок снимков, потом не рисуется вовсе.
+    let body = year ? null : build();
     this.number.position.set(1348, 520); this.number.rotation = 0.12;
     const under = label(T.bossPower, { size: 26, color: '#ffffff' });
     under.position.set(1352, 588);
@@ -160,20 +166,30 @@ export class BossScene extends Scene {
     if (rush) { this.setNumber(boss.power); }
     else {
       this.setNumber(0);
-      body.visible = under.visible = false;
-      sfx.play('boss');
+      under.visible = false;
+      if (body) body.visible = false;
+      // Итоги года: сначала падают снимки троих, потом они летят в ту же кучу. Числа под ними еще нет.
+      this.number.visible = !year;
       const cards = [...door.cards.values()];
       cards.forEach((c) => { c.top.visible = false; c.top.alpha = 0; door.front.addChild(c.root); });
-      const from = cards.map((c) => ({ x: c.x.x, y: c.y.x, k: c.k.x }));
-      await tween(600, (k) => cards.forEach((c, i) => {
+      const photos = year ? await this.yearPhotos(year.bosses) : [];
+      sfx.play('boss');
+      const from = cards.map((c) => ({ x: c.x.x, y: c.y.x, k: c.k.x })), was = photos.map((p) => ({ x: p.x, y: p.y, k: p.scale.x, r: p.rotation }));
+      const fly = (k: number): void => photos.forEach((p, i) => {
+        const f = was[i]!;
+        p.position.set(f.x + (836 - f.x) * k, f.y + (520 - f.y) * k - Math.sin(k * Math.PI) * 70); p.scale.set(f.k * (1 - 0.85 * k)); p.rotation = f.r + k * 2.4 * (i - 1);
+      });
+      await tween(600, (k) => { fly(k); cards.forEach((c, i) => {
         const f = from[i]!;
         c.x.x = c.x.to = f.x + (836 - f.x) * k; c.y.x = c.y.to = f.y + (520 - f.y) * k - Math.sin(k * Math.PI) * 90;
         c.k.x = c.k.to = f.k + (0.9 - f.k) * k; c.root.rotation = Math.sin(k * 9 + i) * 0.3;
-      }), ease.in);
+      }); }, ease.in);
+      for (const p of photos) p.destroy({ children: true });
       for (const c of cards) door.removeCard(c);
       shake(12); sfx.play('magnet', boss.max);
       door.fx.burst('flake', 36, 836, 520, boss.from.flatMap((p) => themeColors(p.code)), 820, 60);
-      body.visible = under.visible = true;
+      body ??= build();
+      body.visible = under.visible = this.number.visible = true;
       body.squash.x = 0.55;
       body.bands.forEach((b, i) => { b.scale.x = 0; void wait(160 + i * 170).then(() => { sfx.play('tape'); return tween(240, (k) => { if (!b.destroyed) b.scale.x = k; }); }); });
       void tween(700, (k) => this.setNumber(Math.max(1, Math.round(boss.max * k))), ease.out);
@@ -187,9 +203,33 @@ export class BossScene extends Scene {
     // Без ложек бой не идет: кнопка «Сдаться» должна заметить, когда он пойдет снова.
     this.fighting = !refuse(door.state, { t: 'hitBoss' });
     const done = new Promise<void>((resolve) => { this.finish = resolve; });
+    door.onLaunch = (list, at) => { void this.launch(list, at); };
     this.zone({ z: 20, cursor: 'pointer', hit: (x, y) => this.fighting && x > 66 && x < 1550 && y > 190 && y < 716, press: () => this.strike(), holdMs: 110 });
     if (!this.fighting) this.ended();
     await done;
+  }
+
+  /** Три снимка боссов этого захода падают сверху, под ними ярлык. */
+  private async yearPhotos(bosses: TopBoss[]): Promise<Container[]> {
+    const { door } = this;
+    const list = bosses.map((b, i) => {
+      const c = photoCard({ from: b.codes.map((code) => ({ id: i, code, power: b.power, parts: [code] })), power: b.power, week: b.week });
+      c.scale.set(0.715); c.position.set(800 + (i - (bosses.length - 1) / 2) * 398, -300); c.rotation = (i - (bosses.length - 1) / 2) * 0.1;
+      door.over.addChild(c);
+      return c;
+    });
+    await Promise.all(list.map(async (c, i) => {
+      await wait(200 + i * 190);
+      if (c.destroyed) return;
+      await tween(300, (k) => { if (!c.destroyed) c.y = -300 + 750 * k; }, ease.in);
+      sfx.play('magnet', 12); shake(8);
+    }));
+    const text = pill(L.fall.year, 'bad'); text.position.set(800, 742);
+    door.signs.addChild(text);
+    await tween(200, (k) => { if (!text.destroyed) text.scale.set(1.25 * k); }, ease.back);
+    await wait(1500);
+    void tween(300, (k) => { if (!text.destroyed) text.alpha = 1 - k; }).then(() => { if (!text.destroyed) text.destroy(); });
+    return list;
   }
 
   // ---------- фон ----------
@@ -282,6 +322,37 @@ export class BossScene extends Scene {
     else if (this.flying === 0 && !this.fighting) this.ended();
   }
 
+  /** Фейерверк: полсекунды полета из морозилки, взрыв, минус десять. */
+  private async launch(events: GameEvent[], from: Point): Promise<void> {
+    const { door } = this, e = events.find((x) => x.t === 'firework');
+    if (!e) return;
+    const down = events.some((x) => x.t === 'bossDown');
+    this.flying++;
+    if (refuse(door.state, { t: 'hitBoss' })) this.fighting = false;
+    const s = put('goods', 'firework'), k0 = s.scale.x, to = { x: 836, y: 440 }, via = { x: from.x + 260, y: 330 };
+    door.over.addChild(s);
+    sfx.play('fuse');
+    await tween(500, (k) => {
+      const u = 1 - k, x = u * u * from.x + 2 * u * k * via.x + k * k * to.x, y = u * u * from.y + 2 * u * k * via.y + k * k * to.y;
+      const dx = 2 * u * (via.x - from.x) + 2 * k * (to.x - via.x), dy = 2 * u * (via.y - from.y) + 2 * k * (to.y - via.y);
+      s.position.set(x, y); s.rotation = Math.atan2(dy, dx) + Math.PI / 2; s.scale.set(k0 * (0.5 + 0.7 * k));
+      if (Math.random() < 0.6) door.fx.burst('dot', 2, x, y, ['#FFE45C', '#FF8A3D', '#ffffff'], 120);
+    }, ease.in);
+    s.destroy();
+    this.flying--;
+    if (this.dead) return;
+    if (!this.fallen) {
+      sfx.play('boom');
+      shake(18); freeze(clock.still ? 0 : 60);
+      for (const [x, y] of [[836, 430], [700, 520], [980, 380], [800, 330]] as const) door.fx.burst('flake', 26, x, y, ['#FF4B4B', '#FFC22E', '#35C46B', '#2F8BFF', '#FF6FB1', '#ffffff'], 760, 30);
+      this.setNumber(Math.min(this.shown, e.to));
+      this.pop.x = 1.5;
+      this.body?.recoil(1, 1.8);
+    }
+    if (down) await this.fall();
+    else if (this.flying === 0 && !this.fighting) this.ended();
+  }
+
   private ding(side: number): void {
     const c = new Container();
     const star = ui('star');
@@ -292,11 +363,11 @@ export class BossScene extends Scene {
     void tween(130, (k) => c.scale.set(0.3 + 0.7 * k), ease.back).then(() => wait(380)).then(() => tween(140, (k) => { if (!c.destroyed) { c.alpha = 1 - k; c.scale.set(1 + 0.2 * k); } })).then(() => { if (!c.destroyed) c.destroy({ children: true }); });
   }
 
-  /** Удары кончились, а босс стоит: можно выпить кофе или сдаться. */
+  /** Удары кончились, а босс стоит: можно выпить кофе, запустить фейерверк или сдаться. */
   private ended(): void {
     const { door } = this;
     const s = door.state;
-    if (s.boss && s.boss.power > 0 && s.foods.some((f) => f === 'coffee' || f === 'energy')) {
+    if (s.boss && s.boss.power > 0 && s.foods.some((f) => f === 'coffee' || f === 'energy' || f === 'firework')) {
       if (this.giveUp) return;
       door.say('noSpoons', true);
       // Кнопка сразу говорит цену; чай ее меняет.
@@ -309,7 +380,9 @@ export class BossScene extends Scene {
       door.mark = 'giveup';
       const off = onFrame(() => {
         if (this.dead) { off(); return; }
-        if (b.root.visible && door.state.boss) setLabel(b.face, button(price(), 350, 58, RED));
+        // Босса добил фейерверк: сдаваться некому.
+        if (!door.state.boss?.power) { b.root.visible = false; off(); return; }
+        if (b.root.visible) setLabel(b.face, button(price(), 350, 58, RED));
         // Кофе выпит: бой продолжается.
         if (!refuse(door.state, { t: 'hitBoss' }) && !this.fighting) { this.fighting = true; b.root.visible = false; this.giveUp = null; door.mark = 'boss'; off(); }
       });
@@ -321,8 +394,11 @@ export class BossScene extends Scene {
 
   // ---------- босс упал ----------
 
+  private fallen = false;
   private async fall(): Promise<void> {
     const { door } = this;
+    if (this.fallen) return;
+    this.fallen = true;
     this.fighting = false;
     door.playing = true;
     const boss = door.state.boss!;
@@ -370,7 +446,8 @@ export class BossScene extends Scene {
   /** Дождь купонов. */
   private async rain(events: GameEvent[], hits: number): Promise<void> {
     const { door } = this;
-    const got = events.find((e) => e.t === 'coupons');
+    // Отпускные 12-й недели сюда не входят: о них скажет «Понедельник».
+    const got = events.find((e) => e.t === 'coupons' && e.why === 'boss');
     const extra = got?.t === 'coupons' && got.to - got.from > hits;
     if (extra) door.hud.bump('perfect');
     for (let i = 0; i < Math.min(26, 8 + hits); i++) {
@@ -405,7 +482,7 @@ export class BossScene extends Scene {
       door.fx.burst('shard', 9, spot.x, spot.y, ['#FFF9EE', '#F0D3AC', '#FFC22E'], 340);
       await wait(350);
     }
-    const got = events.find((x) => x.t === 'coupons');
+    const got = events.find((x) => x.t === 'coupons' && x.why === 'boss');
     if (got?.t === 'coupons') { door.hud.setCoupons(got.to); sfx.play('coupon'); }
     door.say('bossLeft', true);
     const n = e?.t === 'bite' ? e.left : 0;
@@ -450,6 +527,7 @@ export class BossScene extends Scene {
   }
 
   override destroy(): void {
+    this.door.onLaunch = () => {};
     for (const off of this.offs) off();
     super.destroy();
   }

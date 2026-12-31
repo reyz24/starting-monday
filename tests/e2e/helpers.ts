@@ -14,9 +14,11 @@ export interface Look {
 /** Знаки знакомства на дверце, в координатах поля. */
 export interface Marks { marks: { id: number; x: number; y: number; r: number; alpha: number; outcome: string | null }[]; links: { a: number; b: number; key: string; outcome: string | null; tonight: boolean }[] }
 /** Магазин: свои вещи сверху, какая из них объясняет себя, окно замены; в координатах поля. */
-export interface ShopLook { owned: { item: Habit | Food; x: number; y: number }[]; tip: Habit | Food | null; choices: { item: Habit | Food; x: number; y: number }[] }
+export interface ShopLook { offers: ({ item: Habit | Food; up: boolean; price: number } | null)[]; owned: { item: Habit | Food; x: number; y: number }[]; tip: Habit | Food | null; choices: { item: Habit | Food; x: number; y: number }[] }
 export interface Sm {
   shop: ShopLook | null;
+  /** Где висят пометки недели, в координатах поля. */
+  week: Record<'clock' | 'sick' | 'frost', { x: number; y: number } | null> | null;
   links: Marks | null; journal: { cells: number; portraits: number; chosen: KindCode; rows: number; found: number } | null;
   lesson: Look | null; refusal: string; meeting: string; outlook: { tape: string; verdict: string; scared: number }; texts(): string[];
   state: State; meta: Meta; speed: number; frames: number; clock: { now: number }; idle: boolean; playing: boolean; dragging: boolean; still: boolean;

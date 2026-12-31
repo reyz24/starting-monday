@@ -1,6 +1,6 @@
 // Заход и то, что живет между заходами. Экран спрашивает и выполняет действия только здесь.
 import { FIRST_LESSONS } from '../core/firstWeek.ts';
-import { mayRun } from '../core/may.ts';
+import { decemberRun, mayRun } from '../core/may.ts';
 import { apply, isMonthStart, newRun, retryMonth } from '../core/rules.ts';
 import {
   META_KEY, RUN_KEY, decodeMeta, decodeRun, encodeMeta, encodeRun, newMeta, safeStore, type Meta, type Store,
@@ -8,9 +8,11 @@ import {
 import type { Action, FridgeCode, GameEvent, Result, State } from '../core/types.ts';
 
 export type { Meta } from '../core/save.ts';
-/** Последний месяц по ссылке: все в памяти вкладки, настоящее сохранение не читается и не меняется. */
-const MAY = new URLSearchParams(location.search).get('from') === 'may';
-const store: Store = MAY ? { getItem: () => null, setItem: () => {}, removeItem: () => {} } : safeStore(() => window.localStorage);
+/** Месяц по ссылке ?from=may или ?from=december: все в памяти вкладки, настоящее сохранение не читается и не меняется. */
+const DEMOS = { may: mayRun, december: decemberRun };
+const from = new URLSearchParams(location.search).get('from');
+const DEMO = from === 'may' || from === 'december' ? from : null;
+const store: Store = DEMO ? { getItem: () => null, setItem: () => {}, removeItem: () => {} } : safeStore(() => window.localStorage);
 const GALLERY_MAX = 60;
 
 export class Game {
@@ -24,11 +26,11 @@ export class Game {
   /** Холодильник, который только что открылся: экран покажет и забудет. */
   unlocked: FridgeCode | null = null;
 
-  readonly may = MAY;
+  readonly demo = DEMO;
 
   constructor() {
-    if (MAY) {
-      this.state = this.checkpoint = mayRun();
+    if (DEMO) {
+      this.state = this.checkpoint = DEMOS[DEMO]();
       this.meta = { ...newMeta(), runs: 1, journal: this.state.journal.slice(), lessons: [...FIRST_LESSONS] };
       this.hasRun = true;
       return;
@@ -99,8 +101,9 @@ export class Game {
     for (const e of events) {
       if (e.t === 'meet' && !this.meta.journal.includes(e.key)) { this.meta.journal.push(e.key); changed = true; }
       if (e.t === 'month') {
-        const f: FridgeCode = e.month === 1 ? 'student' : 'granny';
-        if (!this.meta.fridges.includes(f)) { this.meta.fridges.push(f); this.unlocked = f; changed = true; }
+        // Холодильники открывают только апрель и май; осенью открывать уже нечего.
+        const f = ([null, 'student', 'granny'] as const)[e.month];
+        if (f && !this.meta.fridges.includes(f)) { this.meta.fridges.push(f); this.unlocked = f; changed = true; }
       }
       if (e.t === 'bossDown' && this.state.boss) {
         this.meta.gallery.unshift({ from: this.state.boss.from, power: e.power, week: this.state.week });

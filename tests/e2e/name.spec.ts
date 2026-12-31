@@ -97,7 +97,7 @@ test('с экрана поражения и победы «На главную»
   await page.waitForTimeout(500);
   await clickAt(page, 800, 838);
   await page.waitForFunction(() => window.__sm.scene === 'title');
-  await page.evaluate((s) => window.__sm.load(s), { ...day(6, {}, { week: 12, spoons: 5 }), phase: 'boss' as const, boss: boss(1) });
+  await page.evaluate((s) => window.__sm.load(s), { ...day(6, {}, { week: 28, spoons: 5 }), phase: 'boss' as const, boss: boss(1) });
   await page.waitForFunction(() => window.__sm?.scene === 'boss', null, { timeout: 30_000 * LONG });
   await page.waitForTimeout(400);
   await clickAt(page, 836, 470);

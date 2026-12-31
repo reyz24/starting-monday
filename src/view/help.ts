@@ -1,5 +1,6 @@
 // Лист «Как играть»: памятка, что где, бирки, босс и встречи.
 import { Container, Graphics } from 'pixi.js';
+import { HALF } from '../core/content.ts';
 import { newRun } from '../core/rules.ts';
 import type { KindCode, Problem, State } from '../core/types.ts';
 import { L, fill } from '../i18n/index.ts';
@@ -19,6 +20,7 @@ const left = (text: string, size: number, color: string, weight = 900, wrap = 0)
 
 export function helpSheet(host: Host, tab = 0): void {
   const s = new Sheet(host, L.help.title, 1420, 830);
+  goal = host.game.hasRun && host.game.state.week > HALF ? L.fall.win : L.help.win;
   // Темы, которых на дверце не было, после закрытия освобождают память.
   const giveBack = borrowThemes(host);
   let body = new Container(), stop: () => void = () => {};
@@ -42,13 +44,15 @@ export function helpSheet(host: Host, tab = 0): void {
 
 type Page = (c: Container, gone: () => boolean) => Promise<() => void>;
 const PAGES: Page[] = [memo, map, tags, boss];
+/** Победа: до отпуска – отпуск, после – Новый год. */
+let goal = '';
 
 // ---------- памятка ----------
 
 async function memo(c: Container, gone: () => boolean): Promise<() => void> {
   await Promise.all(MEMO_THEMES.map(loadAtlas));
   if (gone()) return () => {};
-  for (const [x, color, text] of [[-292, GREEN, L.help.win], [292, RED, L.help.lose]] as const) {
+  for (const [x, color, text] of [[-292, GREEN, goal], [292, RED, L.help.lose]] as const) {
     const t = label(text, { size: 28, color: '#ffffff', wrap: 530, fit: 40 }); t.position.set(x, -223);
     c.addChild(new Graphics().roundRect(x - 280, -252, 561, 58, 16).fill(color), t);
   }

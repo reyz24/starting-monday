@@ -61,12 +61,12 @@ const host: Host = {
   },
   toTitle: home,
   themes: () => (title ? TITLE_THEMES : atlasesFor(game.state)),
-  relearn: () => { if (game.may) return home(); game.relearn(); void play(false); },
+  relearn: () => { if (game.demo) return home(); game.relearn(); void play(false); },
 };
 
 /** «На главную». Из показа мая – на обычный адрес: там настоящее сохранение. */
 function home(): void {
-  if (!game.may) return showTitle();
+  if (!game.demo) return showTitle();
   const url = new URL(location.href);
   url.searchParams.delete('from');
   location.assign(url);
@@ -136,5 +136,5 @@ stage.app.ticker.add((t) => {
   applyShake(stage.root, -stage.view.x * stage.view.scale, -stage.view.y * stage.view.scale);
 });
 installDebug(stage, game, () => door, input, () => flow);
-if (game.may || (debugOn && game.hasRun && new URLSearchParams(location.search).has('go'))) void play(false);
+if (game.demo || (debugOn && game.hasRun && new URLSearchParams(location.search).has('go'))) void play(false);
 else showTitle();

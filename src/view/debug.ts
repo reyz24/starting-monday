@@ -56,6 +56,8 @@ export function installDebug(stage: Stage, game: Game, door: () => Door | null, 
     get outlook() { return door()?.outlook ?? null; },
     /** Знаки знакомства и линии на дверце. */
     get links() { return door()?.links.look() ?? null; },
+    /** Где висят пометки недели, в координатах поля. */
+    get week() { const c = door()?.cal; return c ? { clock: c.markAt('clock'), sick: c.markAt('sick'), frost: c.markAt('frost') } : null; },
     /** Магазин: свои вещи, карточка по наведению, окно замены. */
     get shop() { return flow()?.tutor.shop?.look() ?? null; },
     /** Лист журнала на экране. */

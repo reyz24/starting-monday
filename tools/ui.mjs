@@ -1,5 +1,6 @@
 // Предметы экрана без текста: формы и градиенты взяты из style/day, night, sunday, shop.
 // box – x, y, ширина, высота в единицах SVG; scale – во сколько раз крупнее рисуем.
+import { readFileSync } from 'node:fs';
 const EGG = 'M0 -24q17 4 17 27q0 21 -17 21t-17 -21q0 -23 17 -27z';
 const SHELL = 'M-14 12l5 -10l6 8l5 -9l7 8l5 -7v10q-2 12 -14 12t-14 -12z';
 const HEART = 'M0 26q-32 -20 -32 -42q0 -18 17 -18q11 0 15 11q4 -11 15 -11q17 0 17 18q0 22 -32 42z';
@@ -62,6 +63,12 @@ export const BACKS = {
 ${[330, 690].map((y) => `<path d="M150 ${y}H1450L1500 ${y + 40}H100z" fill="#D9F5FF" opacity=".72"/><path d="M150 ${y}H1450L1500 ${y + 40}H100z" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/><rect x="100" y="${y + 40}" width="1400" height="15" rx="5" fill="url(#s6)"/><path d="M110 ${y + 44}H1490" stroke="#fff" stroke-width="3" opacity=".9"/>`).join('')}` },
 };
 
+/** Картинка из style/marks: рамка из viewBox и запас на тень. */
+const mark = (name, scale) => {
+  const svg = readFileSync(`style/marks/${name}.svg`, 'utf8'), [x, y, w, h] = svg.match(/viewBox="([^"]*)"/)[1].split(' ').map(Number), M = 8;
+  return { box: [x - M, y - M, w + M * 2, h + M * 2], scale, svg: icon(svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '')) };
+};
+
 export const UI = {
   handleL: { box: [-12, 296, 84, 384], scale: 1.6, svg: '<g filter="url(#sh)"><rect x="12" y="330" width="30" height="300" rx="15" fill="url(#chrome)"/><rect x="8" y="318" width="38" height="34" rx="10" fill="url(#chrome)"/><rect x="8" y="608" width="38" height="34" rx="10" fill="url(#chrome)"/></g>' },
   handleS: { box: [-12, 14, 84, 160], scale: 1.6, svg: '<g filter="url(#sh)"><rect x="12" y="34" width="30" height="100" rx="15" fill="url(#chrome)"/></g>' },
@@ -110,4 +117,6 @@ export const UI = {
   lock: { box: [-32, -38, 70, 82], scale: 2, svg: icon('<path d="M-11 -4V-14Q-11 -26 0 -26Q11 -26 11 -14V-4" fill="none" stroke="#3b4a63" stroke-width="13"/><path d="M-11 -4V-14Q-11 -26 0 -26Q11 -26 11 -14V-4" fill="none" stroke="#C5D3DE" stroke-width="6"/>' + magnet('M-19 -4H19V22Q19 26 15 26H-15Q-19 26 -19 22Z', '#FFF6A8', '#FFCB2E', '#D88A12', '#56230F', 5) + '<circle cy="9" r="4" fill="#56230F"/><path d="M0 9v8" stroke="#56230F" stroke-width="4"/>') },
   plug: { box: [-40, -56, 100, 130], scale: 2, svg: icon(`<path d="M0 26Q0 60 30 60" stroke="${ink}" stroke-width="9" fill="none"/><path d="M-10 -24V-44M10 -24V-44" stroke="url(#chrome)" stroke-width="8"/><path d="M-10 -24V-44M10 -24V-44" stroke="#8ea3b3" stroke-width="6" stroke-linecap="round"/>` + magnet('M-24 -24H24V2Q24 28 0 28Q-24 28 -24 2Z', '#FFFFFF', '#E6EDF2', '#A9BAC7', '#2b3a4a', 5)) },
   socket: { box: [-60, -60, 130, 140], scale: 1.6, svg: '<g filter="url(#sh)"><rect x="-46" y="-46" width="92" height="92" rx="18" fill="url(#plate)"/><circle r="30" fill="#d3dde4"/><circle r="30" fill="none" stroke="#aebdc8" stroke-width="3"/><circle cx="-10" r="5" fill="#2b3a4a"/><circle cx="10" r="5" fill="#2b3a4a"/></g>' },
+  // Пометки недели, звезда усиления и открытка с елкой.
+  clock: mark('clock', 1.8), thermo: mark('thermo', 1.8), snow: mark('snow', 1.8), up: mark('up', 1.8), cardY: mark('cardY', 2.2),
 };
